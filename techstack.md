@@ -1,6 +1,6 @@
 # Luma build and storage
 
-One native Android app, `app.cineproj.luma`. Version 0.8.1, code 15. Android 10 minimum (API 29), compile and target API 36. Kotlin 2.2.21 and Compose with BOM 2025.09.01, Material 3, Activity Compose 1.11.0 and Core KTX 1.17.0. Android Gradle Plugin 8.13.2, Gradle 8.13, build tools 35.0.0, Java 21 toolchain and JVM 17 bytecode. JUnit 4.13.2 covers pure logic.
+One native Android app, `app.cineproj.luma`. Version 0.9.0, code 16. Android 10 minimum (API 29), compile and target API 36. Kotlin 2.2.21 and Compose with BOM 2025.09.01, Material 3, Activity Compose 1.11.0 and Core KTX 1.17.0. Android Gradle Plugin 8.13.2, Gradle 8.13, build tools 35.0.0, Java 21 toolchain and JVM 17 bytecode. JUnit 4.13.2 covers pure logic.
 
 ## Rebuild on this PC
 
@@ -13,6 +13,14 @@ pwsh -NoProfile -File .\build.ps1
 The script runs `:app:testDebugUnitTest` and `:app:assembleRelease`, verifies the APK signature, then copies the result to `Luma.apk`. For focused UI checks, `-ReleaseOnly` skips the debug unit suite and retains release signing and manifest checks. Release uses R8 and resource shrinking. Keep `.local/signing` private and intact. The key and password are needed to sign updates accepted by an existing installation. A new key would change the signing identity.
 
 `environment.ps1` points to the existing JDK 21.0.11 and puts downloaded SDK components, Gradle home, emulator data and temporary paths under `.local`. Gradle also produces project-local build outputs. Project versions live in the Gradle files. Keep versions explicit and verify updates before changing them. Use `setup.ps1` for missing build tools and `setup.ps1 -Emulator` for the optional API 36 AOSP image and platform tools. The setup script checks upstream archive hashes. `tools/emulator.ps1` launches the headless test emulator on port 5580. For an alternate API 29 test, run `setup.ps1 -Android10` and `tools/emulator.ps1 -Api 29` after stopping the API 36 emulator. Each virtual device has private storage under `.local/avd`.
+
+## Local privacy
+
+The framework BiometricPrompt requests a strong biometric or device credential on Android 11 and later. On Android 10 it allows the device credential alongside the platform biometric prompt. USE_BIOMETRIC is the only permission added in 0.9.0. Each activity holds its own transient authorization. Protected panels request FLAG_SECURE. The locks control Luma screens, leaving installed apps and Android settings independent.
+
+Android backup is disabled. The legacy full backup rules and the cloud and device transfer sections of the data extraction rules exclude every storage domain used by Luma. Calendar privacy omits the title column. Security switches stay out of portable appearance data and named looks.
+
+Photo import stages at most 32 MiB, checks still image dimensions before decoding, limits output to 3,200 pixels on the longest edge and re-encodes as JPEG. Local cleanup targets the two photo slots, the independent Home crop and staging files. Weather uses a 256 KiB limit per HTTPS response with redirects disabled. Plain icon indexes are limited to 4 MiB, with depth and entry limits for both compiled and plain indexes.
 
 ## Personalization
 

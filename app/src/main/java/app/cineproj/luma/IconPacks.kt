@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.TypedValue
 import android.util.Xml
 import androidx.core.graphics.drawable.toBitmap
 import org.xmlpull.v1.XmlPullParser
@@ -24,12 +26,17 @@ class PackCatalog(private val context:Context){
     }
     private fun read(parser:XmlPullParser):Map<String,String> = buildMap {
         var steps=0
-        while(parser.eventType!=XmlPullParser.END_DOCUMENT && steps++<250000){
+        while(parser.eventType!=XmlPullParser.END_DOCUMENT){
+            require(++steps<=250000 && parser.depth<=48 && parser.eventType!=XmlPullParser.DOCDECL)
             if(parser.eventType==XmlPullParser.START_TAG && parser.name=="item"){
                 val drawable=parser.getAttributeValue(null,"drawable")
                 val component=parser.getAttributeValue(null,"component")?.removePrefix("ComponentInfo{")?.removeSuffix("}")
-                if(drawable!=null && component!=null && drawable.length<256 && component.length<768){
-                    ComponentName.unflattenFromString(component)?.let {put(it.flattenToString(),drawable)}
+                if(drawable!=null && component!=null && validDrawable(drawable) && component.length in 3..767){
+                    val key=ComponentName.unflattenFromString(component)?.flattenToString()
+                    if(key!=null){
+                        require(size<25000)
+                        put(key,drawable)
+                    }
                 }
             }
             parser.next()
@@ -44,7 +51,7 @@ class PackCatalog(private val context:Context){
             if(id!=0)res.getXml(id).use {read(it)}
             else res.assets.open("appfilter.xml").use {file->
                 val p=Xml.newPullParser()
-                p.setInput(file,"UTF-8")
+                p.setInput(filterXml(file.readLimited(FILTER_BYTES)).reader())
                 read(p)
             }
         }.getOrDefault(emptyMap())
@@ -58,7 +65,16 @@ class PackCatalog(private val context:Context){
         val name=index(pack)[target] ?:return null
         val res=pm.getResourcesForApplication(pack)
         val id=res.getIdentifier(name,"drawable",pack)
-        return if(id==0)null else res.getDrawable(id,null).toBitmap(108,108)
+        if(id==0 || res.getResourcePackageName(id)!=pack || res.getResourceTypeName(id)!="drawable")return null
+        val value=TypedValue()
+        res.getValue(id,value,true)
+        val path=value.string?.toString() ?: return null
+        if(!path.endsWith(".xml")){
+            val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+            BitmapFactory.decodeResource(res,id,bounds)
+            if(bounds.outWidth !in 1..2048 || bounds.outHeight !in 1..2048)return null
+        }
+        return res.getDrawableForDensity(id,android.util.DisplayMetrics.DENSITY_DEFAULT,null)?.toBitmap(108,108)
     }
     @Synchronized fun forget(){last=null;names=emptyMap()}
 }

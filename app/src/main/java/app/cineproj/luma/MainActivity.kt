@@ -41,11 +41,18 @@ class LumaApplication : android.app.Application(){
     val options by lazy { Settings(this) }
     val forecasts=ForecastCache(SystemClock::elapsedRealtime,::forecast)
     val wallpaperSync by lazy { HomeWallpaperSync(this) }
+    var importing by mutableStateOf(false)
+    override fun onCreate(){
+        super.onCreate()
+        // A new process has no pending editor. Sweep imports interrupted by process death.
+        temporaryArtwork(filesDir,cacheDir).forEach { it.delete() }
+    }
 }
 
 class PreviewActivity : MainActivity()
 
 open class MainActivity : ComponentActivity() {
+    val access=DeviceAccess(this)
     val preview get()=this is PreviewActivity
     val wallpaperSync get()=(application as LumaApplication).wallpaperSync
     val icons=SmallImages<String>(8){id->
@@ -101,10 +108,11 @@ open class MainActivity : ComponentActivity() {
     var entries by mutableStateOf<List<Entry>>(emptyList())
     var catalogError by mutableStateOf(false)
     var loaded by mutableStateOf(false)
+    val currentPage=mutableStateOf(Page.HOME)
     var epoch by mutableIntStateOf(0)
     var resume by mutableIntStateOf(0)
     var defaultHome by mutableStateOf(false)
-    var importing by mutableStateOf(false)
+    val importing get()=(application as LumaApplication).importing
     private val updates=CatalogUpdates()
     private var catalogJob:Job?=null
     private var listening=false
@@ -127,25 +135,39 @@ open class MainActivity : ComponentActivity() {
     private val chooseLock=registerForActivityResult(OpenDocument()){uri -> importPhoto(uri,true)}
     fun importLock()=chooseLock.launch(arrayOf("image/*"))
     private fun importPhoto(uri:Uri?,lock:Boolean){
-        if(uri==null || importing)return
-        importing=true
+        if(uri==null || importing || wallpaperSync.busy)return
+        val app=application as LumaApplication
+        app.importing=true
         lifecycleScope.launch {
-            val success=withContext(Dispatchers.IO){ runCatching {
-                val source=ImageDecoder.createSource(contentResolver,uri)
-                val photo=ImageDecoder.decodeBitmap(source){decoder,info,_ ->
-                    val size=info.size
-                    val factor=minOf(1f,3200f/maxOf(size.width,size.height))
-                    decoder.setTargetSize((size.width*factor).roundToInt().coerceAtLeast(1),
-                        (size.height*factor).roundToInt().coerceAtLeast(1))
-                    decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
-                }
-                val temp=File(filesDir,if(lock)"lock-pending.jpg" else "pending.jpg")
-                temp.outputStream().use {check(photo.compress(Bitmap.CompressFormat.JPEG,95,it))}
-                photo.recycle()
-                // Staging protects the current Home photo when the user cancels or chooses Lock only.
-                check(temp.renameTo(if(lock)lockFile else File(cacheDir,"picked.jpg")))
-            }.isSuccess }
-            importing=false
+            val success=try {
+                withContext(Dispatchers.IO){runCatching {
+                    require(uri.scheme==ContentResolver.SCHEME_CONTENT)
+                    val input=File(cacheDir,"import-source.tmp")
+                    val output=File(filesDir,if(lock)"lock-pending.jpg" else "pending.jpg")
+                    try{
+                        checkNotNull(contentResolver.openInputStream(uri)).use { stream->
+                            input.outputStream().use { stream.copyLimitedTo(it,PHOTO_BYTES) }
+                        }
+                        val photo=ImageDecoder.decodeBitmap(ImageDecoder.createSource(input)){decoder,info,_ ->
+                            val size=info.size
+                            require(info.mimeType.startsWith("image/") && !info.isAnimated)
+                            require(validPhotoSize(size.width,size.height))
+                            val factor=minOf(1f,3200f/maxOf(size.width,size.height))
+                            decoder.setTargetSize((size.width*factor).roundToInt().coerceAtLeast(1),
+                                (size.height*factor).roundToInt().coerceAtLeast(1))
+                            decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
+                            decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+                        }
+                        try{
+                            output.outputStream().use {check(photo.compress(Bitmap.CompressFormat.JPEG,95,it))}
+                        }finally{photo.recycle()}
+                        check(output.renameTo(if(lock)lockFile else File(cacheDir,"picked.jpg")))
+                    }finally{
+                        input.delete()
+                        output.delete()
+                    }
+                }.isSuccess}
+            }finally{app.importing=false}
             if(success){
                 forgetArt()
                 if(lock){
@@ -156,7 +178,7 @@ open class MainActivity : ComponentActivity() {
                     pendingPhoto++
                 }
             }
-            else message("Could not load that image. Try a smaller JPG or PNG.")
+            else message("Choose a still image up to 32 MB and 120 MP.")
         }
     }
     private val writeStyle=registerForActivityResult(CreateDocument("application/json")){uri ->
@@ -173,11 +195,7 @@ open class MainActivity : ComponentActivity() {
             runCatching {
                 val text=withContext(Dispatchers.IO){
                     checkNotNull(contentResolver.openInputStream(uri)).use { s ->
-                        val bytes=ByteArray(16385)
-                        var n=0
-                        while(n<bytes.size){val k=s.read(bytes,n,bytes.size-n);if(k<=0) break;n+=k}
-                        require(n<bytes.size)
-                        String(bytes,0,n,Charsets.UTF_8)
+                        String(s.readLimited(16384),Charsets.UTF_8)
                     }
                 }
                 settings.restore(text)
@@ -219,7 +237,7 @@ open class MainActivity : ComponentActivity() {
         fun direct(action:String)=runCatching { startActivity(Intent(action));true }.getOrDefault(false)
         if(settings.timeAction==0 && direct(AlarmClock.ACTION_SHOW_ALARMS))return true
         if(settings.timeAction==3) {
-            val chosen=entries.find{it.id==settings.timeTarget} ?: return false
+            val chosen=entries.find{it.id==settings.timeTarget && it.id !in settings.blocked} ?: return false
             return runCatching {
                 launcher.startMainActivity(ComponentName.unflattenFromString(chosen.id)!!,Process.myUserHandle(),null,null)
                 true
@@ -342,12 +360,18 @@ open class MainActivity : ComponentActivity() {
             window.isStatusBarContrastEnforced=false
         }
         if(!preview)settings.welcome=false
+        if(preview && settings.welcome)currentPage.value=Page.INTRO
         listening=runCatching {launcher.registerCallback(callback)}.isSuccess
         reload()
         setContent { Luma(this) }
     }
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent)
+        // Reset navigation before invalidating access. A protected editor must
+        // never prompt again just because Android delivered the Home intent.
+        currentPage.value=Page.HOME
+        access.cancel()
+        access.lock()
         setIntent(intent)
         epoch++
     }
@@ -372,31 +396,42 @@ open class MainActivity : ComponentActivity() {
         if(loaded && (!listening || catalogError) && catalogJob?.isActive!=true)reload()
         resume++
     }
+    override fun onStop(){
+        access.lock()
+        super.onStop()
+    }
     override fun onDestroy(){
+        access.cancel()
         if(listening)runCatching {launcher.unregisterCallback(callback)}
         super.onDestroy()
     }
 }
 
-fun MainActivity.nextEvent():String? {
+fun MainActivity.nextEvent(conceal:Boolean):String? {
     if(!hasCalendar())return null
     val now=System.currentTimeMillis()
     val uri=CalendarContract.Instances.CONTENT_URI.buildUpon()
     ContentUris.appendId(uri,now)
     ContentUris.appendId(uri,now+7*86400000L)
-    return contentResolver.query(uri.build(),arrayOf("title","begin","allDay"),"visible=1 AND begin>=? AND (eventStatus!=2 OR eventStatus IS NULL)",
+    val columns=eventColumns(conceal)
+    return contentResolver.query(uri.build(),columns,"visible=1 AND begin>=? AND (eventStatus!=2 OR eventStatus IS NULL)",
         arrayOf(now.toString()),"begin ASC")?.use { cur ->
         if(!cur.moveToFirst()) return@use null
-        val format=java.text.SimpleDateFormat(if(cur.getInt(2)==1)"EEE" else "EEE HH:mm",java.util.Locale.getDefault())
-        if(cur.getInt(2)==1)format.timeZone=java.util.TimeZone.getTimeZone("UTC")
-        format.format(java.util.Date(cur.getLong(1)))+"  ·  "+(cur.getString(0)?:"Event")
+        val format=java.text.SimpleDateFormat(if(cur.getInt(1)==1)"EEE" else "EEE HH:mm",java.util.Locale.getDefault())
+        if(cur.getInt(1)==1)format.timeZone=java.util.TimeZone.getTimeZone("UTC")
+        val label=if(conceal)"Busy" else cur.getString(2)?:"Event"
+        format.format(java.util.Date(cur.getLong(0)))+"  ·  "+label
     }
 }
 
 private fun fetch(url:String):JSONObject{
     val conn=URL(url).openConnection() as HttpsURLConnection
     conn.connectTimeout=7000;conn.readTimeout=8000
-    return try {conn.inputStream.bufferedReader().use {JSONObject(it.readText())}} finally{conn.disconnect()}
+    conn.instanceFollowRedirects=false
+    return try {
+        require(conn.responseCode==200 && conn.contentLengthLong<=WEATHER_BYTES)
+        conn.inputStream.use {JSONObject(String(it.readLimited(WEATHER_BYTES),Charsets.UTF_8))}
+    }finally{conn.disconnect()}
 }
 data class Forecast(val city:String,val degrees:Int,val days:List<String>)
 fun forecast(city:String):Forecast{
@@ -404,6 +439,7 @@ fun forecast(city:String):Forecast{
         .getJSONArray("results").getJSONObject(0)
     val lat=point.getDouble("latitude")
     val lon=point.getDouble("longitude")
+    require(lat in -90.0..90.0 && lon in -180.0..180.0)
     val data=fetch("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m&daily=temperature_2m_min,temperature_2m_max&timezone=auto&forecast_days=3")
     val daily=data.getJSONObject("daily")
     val days=(0..2).map { i->

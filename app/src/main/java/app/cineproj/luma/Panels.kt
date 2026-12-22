@@ -140,6 +140,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
         Page.THEME->themes[candidate].name
         Page.APP->picked?.title?:"App"
         Page.PINS->"Favorites"
+        Page.PRIVACY->"Privacy & security"
         Page.HIDDEN->"Hidden apps"
         Page.DETAILS->"At a glance"
         Page.WEATHER->"Weather"
@@ -187,6 +188,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
                             Page.DETAILS, Page.WEATHER->Details(host,weather,failed,retry)
                             Page.THEME->ThemePreview(host,candidate){go(Page.HOME)}
                             Page.APP->if(picked!=null)AppOptions(host,picked,back)
+                            Page.PRIVACY->PrivacyPanel(host){go(Page.HOME)}
                             Page.HIDDEN->Organize(host,active,page)
                             Page.ABOUT->About(host)
                             else->Unit
@@ -278,20 +280,8 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
                 if(today!=-1)Action("Save a copy","Export the current image as a JPEG"){host.saveHomeImage(today)}
                 if(host.photoFile.exists()){
                     Action("Use my last photo"){chosen=-2}
-                    Action("Remove private copy","Your original photo stays on your phone"){
-                        if(host.photoFile.delete()){
-                            if(s.wall==-2){
-                                s.wall=-1
-                                if(!s.rotate)sync.disconnect()
-                            }
-                            if(s.lockArt==-2)s.lockArt=AUTUMN_WALL
-                            host.forgetArt()
-                            s.photoVersion++
-                            host.message("Private copy removed")
-                            go(Page.HOME)
-                        }else host.message("Could not remove photo")
-                    }
                 }
+                RemovePrivatePhotos(host,-2){go(Page.HOME)}
                 Toggle("Rotate daily",s.rotate){
                     s.rotate=it
                     sync.applySelection(wallpaperIndex(s.wall,it,LocalDate.now().toEpochDay(),s.favorites))
@@ -366,7 +356,8 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
         s.pins=(if(pinned)s.pinned-id else s.pinned+id).joinToString("|");back()
     }
     Action("Hide from Luma","Find hidden apps under Customize. This does not lock the app."){
-        s.hidden=(s.blocked+id).joinToString("|");back()
+        val hide={s.hidden=(s.blocked+id).joinToString("|");back()}
+        if(s.lockHidden)host.access.authenticate("Hide app in Luma",hide) else hide()
     }
     Action("Android app info"){host.start(entry,true)}
     OutlinedTextField(label,{label=it.take(60)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),visualTransformation=inputNumbers(),label={LumaText("App name")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -404,7 +395,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     var city by remember{mutableStateOf(s.city)}
     Toggle("Show date",s.date){s.date=it}
     Toggle("Next calendar event",s.event&&host.hasCalendar()){host.calendar(it)}
-    Note("Shows the next event starting within 7 days. Event titles stay on this device and appear on Home.")
+    CalendarPrivacy(s)
     Group("Weather")
     Note("Enter a city to show °C beside your clock. Luma sends the city name and its coordinates to Open-Meteo. No GPS access.")
     OutlinedTextField(city,{city=it.take(100)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),visualTransformation=inputNumbers(),label={LumaText("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -423,7 +414,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.8.1 · Personal build")
+    Group("Luma 0.9.0 · Personal build")
     Note("Tap the wallpaper for apps, then hold an app to rename, pin or hide it. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
@@ -19,7 +20,8 @@
         </intent>
     </queries>
     <application android:name=".LumaApplication" android:label="Luma" android:icon="@drawable/luma" android:theme="@style/Luma"
-        android:allowBackup="false" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
+        android:allowBackup="false" android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
         <activity android:name=".MainActivity" android:taskAffinity="" android:clearTaskOnLaunch="true" android:stateNotNeeded="true" android:exported="true" android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" android:excludeFromRecents="true">
             <intent-filter>

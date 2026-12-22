@@ -199,13 +199,7 @@ fun WallpaperTarget.applyLabel()=when(this){
             Scale("Horizontal crop",s.lockX,0..100,"%"){s.lockX=it}
             Scale("Vertical crop",s.lockY,0..100,"%"){s.lockY=it}
             Action("Reset crop and dimming"){s.resetLockCrop()}
-            if(host.lockFile.exists())Action("Remove private lock photo","Your original stays on your phone"){
-                if(canEdit && host.lockFile.delete()){
-                    if(s.lockArt==-3)s.lockArt=AUTUMN_WALL
-                    s.lockPhotoVersion++
-                    host.forgetArt()
-                }
-            }
+            RemovePrivatePhotos(host,-3,done)
         }
     }
 }

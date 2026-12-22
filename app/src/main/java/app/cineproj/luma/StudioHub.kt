@@ -101,6 +101,7 @@ import org.json.JSONObject
             Action(if(host.defaultHome)"Change default Home" else "Set as default Home"){host.setHome()}
             Action("Save appearance","Export without photos or app data"){commit();host.backup()}
             Action("Restore appearance","Replace style settings from a file"){host.restore();go(Page.HOME)}
+            Action("Privacy & security","App locks, calendar and saved photos"){open(Page.PRIVACY)}
             Action("About & privacy","Help, data use and font credits"){open(Page.ABOUT)}
         }
     }

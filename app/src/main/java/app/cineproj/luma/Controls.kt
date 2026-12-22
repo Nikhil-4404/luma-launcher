@@ -92,7 +92,7 @@ import kotlin.math.roundToInt
 val timeNames=listOf("Alarms","Clock app","Stopwatch","Choose an app","Do nothing")
 @Composable fun ClockActions(host:MainActivity,go:(Page)->Unit){
     val s=host.settings
-    val custom=host.entries.find { it.id==s.timeTarget }?.title
+    val custom=host.entries.find { it.id==s.timeTarget && it.id !in s.blocked }?.title
     Note("Tap the time on Home to use this shortcut.")
     timeNames.forEachIndexed { i,label->
         val help=when(i){

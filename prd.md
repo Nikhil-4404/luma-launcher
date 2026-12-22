@@ -2,7 +2,9 @@
 
 Luma is a personal launcher for someone who wants their wallpaper and clock in view, quick access to apps, and no subscription, account or ads. The supplied pictures guide structure and clock variety. The owner's wallpaper is independent of themes.
 
-## Personal build 0.8
+## Personal build 0.9
+
+- Keep Home usable without authentication. Let the owner protect settings and hidden app management independently, omit calendar titles and remove private wallpaper files without changing the Android wallpaper.
 
 - Start from one of six complete Home looks or keep the existing layout. Let the owner mix wallpaper, clock, icons, colors and favorites, then save a named look locally. Keep their theme library and old backups usable.
 

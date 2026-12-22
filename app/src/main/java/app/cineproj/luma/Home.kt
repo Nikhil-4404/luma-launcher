@@ -52,7 +52,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 data class Placement(val x:Float,val y:Float,val scale:Int)
 fun Settings.placement()=Placement(posX,posY,scale)
 
-enum class Page { STYLES, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, LETTERS, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT }
+enum class Page { PRIVACY, STYLES, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, LETTERS, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT }
 val ink=Color(0xff111318)
 val tile=Color(0xff21242a)
 val subtle=Color(0xffbfc1c7)
@@ -69,7 +69,8 @@ val warm=Color(0xffffc08c)
     val s=host.settings
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    var next by remember { mutableStateOf<String?>(null) }
+    val conceal=s.concealEvent
+    var next by remember(s.event,conceal,host.resume) { mutableStateOf<String?>(null) }
     var weather by remember(s.city) { mutableStateOf<Forecast?>(null) }
     var weatherError by remember(s.city) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -80,10 +81,10 @@ val warm=Color(0xffffc08c)
             while(isActive){now=LocalDateTime.now();delay(60050L-System.currentTimeMillis()%60000)}
         }
     }
-    LaunchedEffect(calendar,lifecycle,now.toLocalDate(),now.hour,now.minute/5){
+    LaunchedEffect(calendar,conceal,host.resume,lifecycle,now.toLocalDate(),now.hour,now.minute/5){
         if(!calendar)next=null
         else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
-            next=withContext(Dispatchers.IO){runCatching{host.nextEvent()}.getOrNull()}
+            next=withContext(Dispatchers.IO){runCatching{host.nextEvent(conceal)}.getOrNull()}
         }
     }
     val forecasts=(host.application as LumaApplication).forecasts
@@ -104,7 +105,7 @@ val warm=Color(0xffffc08c)
             }
         }
     }
-    var page by remember { mutableStateOf(if(s.welcome && host.preview) Page.INTRO else Page.HOME) }
+    var page by host.currentPage
     var picked by remember { mutableStateOf<Entry?>(null) }
     var rail by remember { mutableStateOf(false) }
     var browsing by remember { mutableStateOf(false) }
@@ -129,7 +130,11 @@ val warm=Color(0xffffc08c)
     val travel=with(LocalDensity.current){210.dp.toPx()}
     LaunchedEffect(browsing,reveal.tracking,reveal.releases,speed){reveal.settle(browsing,speed)}
     fun clear(){browsing=false;rail=false;reveal.release()}
+    val access=host.access
     fun go(p:Page){
+        if(p!=page)access.cancel()
+        if(p!=Page.HIDDEN)access.leaveHidden()
+        if(p==Page.HOME)access.lock()
         if(p==Page.HOME || p==Page.MENU || p==Page.POSITION)clear()
         if(p==Page.POSITION){draft=s.placement();tools=true}
         page=p
@@ -155,7 +160,7 @@ val warm=Color(0xffffc08c)
             Page.INTRO -> {s.welcome=false;go(Page.HOME)}
             Page.WEATHER,Page.MENU,Page.WATCH -> go(Page.HOME)
             Page.ADD_PINS -> page=Page.PINS
-            Page.APP -> {picked=null;page=Page.HOME}
+            Page.APP -> {picked=null;go(Page.HOME)}
             Page.THEME -> page=Page.LOOKS
             Page.POSITION,Page.TIME_ACTION -> page=Page.CLOCK
             Page.TIME_PICKER -> page=Page.TIME_ACTION
@@ -180,7 +185,7 @@ val warm=Color(0xffffc08c)
             }.getOrDefault(false)
         }
     }
-    LaunchedEffect(host.epoch){ if(host.epoch>0)go(Page.HOME) }
+    LaunchedEffect(host.epoch){ if(host.epoch>0)clear() }
     LaunchedEffect(rail,browsing,s.delaySeconds,s.hideRail,home){
         if(home && rail && !browsing && s.hideRail){
             delay(s.delaySeconds*1000L);rail=false
@@ -188,10 +193,21 @@ val warm=Color(0xffffc08c)
     }
     // AndroidX dispatches both button and gesture Back, including Android 16.
     // Preview may be dismissed. An active Home task stays at its root.
-    BackHandler(enabled=!home || browsing || rail || !host.preview) {back()}
+    val guardedSettings=s.lockSettings && page!=Page.HOME && page!=Page.WATCH && page!=Page.INTRO
+    val guardedHidden=s.lockHidden && page==Page.HIDDEN
+    val blocked=(guardedSettings && !access.settingsOpen) || (guardedHidden && !access.hiddenOpen)
+    BackHandler(enabled=!home || browsing || rail || !host.preview) {
+        if(blocked)go(Page.HOME) else back()
+    }
+    SecureWindow(host,guardedSettings || guardedHidden)
     val showRail=home && (rail || browsing || !s.hideRail)
     MaterialTheme(colorScheme=darkColorScheme(primary=accent,onPrimary=ink,surface=ink,background=ink,
         onSurface=Color.White,onBackground=Color.White,surfaceContainer=tile,secondaryContainer=Color(0xff30353c),onSecondaryContainer=Color.White)){
+        // Keep locked content out of composition, including dialogs and outgoing animations.
+        if(blocked){
+            PrivacyCurtain(host,guardedHidden){go(Page.HOME)}
+            return@MaterialTheme
+        }
         Box(Modifier.fillMaxSize()){
             val art=HomeBackground(host,displayWall,host.artVersion(displayWall))
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=s.dim/100f)))
@@ -276,7 +292,7 @@ val warm=Color(0xffffc08c)
             if(!hidden && home && s.homePins){
                 val favorites=directory.favorites
                 if(favorites.isNotEmpty())Box(foreground){HomeFavorites(host,favorites,showRail,
-                    {host.start(it)},{picked=it;page=Page.APP})}
+                    {host.start(it)},{picked=it;go(Page.APP)})}
             }
             if(!browsing && home && s.homeGear){
                 SettingsGear(Modifier.align(if(s.left)Alignment.TopEnd else Alignment.TopStart)
@@ -299,7 +315,7 @@ val warm=Color(0xffffc08c)
                 }){
                     CompositionLocalProvider(LocalContentColor provides Color.White){
                         Drawer(host,active,directory,state,searching,reveal,travel,query,{query=it},{choose('?')},{clear()},
-                            {clear();host.start(it)}, {picked=it;page=Page.APP},{go(Page.MENU)})
+                            {clear();host.start(it)}, {picked=it;go(Page.APP)},{go(Page.MENU)})
                     }
                 }
             }
@@ -312,20 +328,22 @@ val warm=Color(0xffffc08c)
                 go(Page.HOME)
             }
             val target=if(edit)Page.HOME else page
-            AnimatedContent(target,transitionSpec={
-                when {
-                    initialState==Page.HOME -> (fadeIn(tween(motionMs(speed,165),easing=FastOutSlowInEasing))+slideInVertically(tween(motionMs(speed,235),easing=FastOutSlowInEasing)){it/5}) togetherWith fadeOut(tween(motionMs(speed,90),easing=FastOutSlowInEasing))
-                    targetState==Page.HOME -> fadeIn(tween(motionMs(speed,75),easing=FastOutSlowInEasing)) togetherWith (fadeOut(tween(motionMs(speed,150),easing=FastOutSlowInEasing))+slideOutVertically(tween(motionMs(speed,180),easing=FastOutSlowInEasing)){it/6})
-                    else -> {
-                        val dir=if(targetState==Page.MENU || initialState==Page.THEME || initialState==Page.TIME_PICKER) -1 else 1
-                        (fadeIn(tween(motionMs(speed,165),easing=FastOutSlowInEasing))+slideInHorizontally(tween(motionMs(speed,210),easing=FastOutSlowInEasing)){dir*it/7}) togetherWith
-                            (fadeOut(tween(motionMs(speed,110),easing=FastOutSlowInEasing))+slideOutHorizontally(tween(motionMs(speed,170),easing=FastOutSlowInEasing)){-dir*it/8})
+            key(guardedSettings,guardedHidden){
+                AnimatedContent(target,transitionSpec={
+                    when {
+                        initialState==Page.HOME -> (fadeIn(tween(motionMs(speed,165),easing=FastOutSlowInEasing))+slideInVertically(tween(motionMs(speed,235),easing=FastOutSlowInEasing)){it/5}) togetherWith fadeOut(tween(motionMs(speed,90),easing=FastOutSlowInEasing))
+                        targetState==Page.HOME -> fadeIn(tween(motionMs(speed,75),easing=FastOutSlowInEasing)) togetherWith (fadeOut(tween(motionMs(speed,150),easing=FastOutSlowInEasing))+slideOutVertically(tween(motionMs(speed,180),easing=FastOutSlowInEasing)){it/6})
+                        else -> {
+                            val dir=if(targetState==Page.MENU || initialState==Page.THEME || initialState==Page.TIME_PICKER) -1 else 1
+                            (fadeIn(tween(motionMs(speed,165),easing=FastOutSlowInEasing))+slideInHorizontally(tween(motionMs(speed,210),easing=FastOutSlowInEasing)){dir*it/7}) togetherWith
+                                (fadeOut(tween(motionMs(speed,110),easing=FastOutSlowInEasing))+slideOutHorizontally(tween(motionMs(speed,170),easing=FastOutSlowInEasing)){-dir*it/8})
+                        }
+                    }.using(null)
+                },modifier=Modifier.fillMaxSize(),label="Customize"){p->
+                    if(p!=Page.HOME){
+                        Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.clear();retry++},::back,::go,
+                            {candidate=it;page=Page.THEME},{go(Page.HOME);choose('?')})
                     }
-                }.using(null)
-            },modifier=Modifier.fillMaxSize(),label="Customize"){p->
-                if(p!=Page.HOME){
-                    Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.clear();retry++},::back,::go,
-                        {candidate=it;page=Page.THEME},{go(Page.HOME);choose('?')})
                 }
             }
         }

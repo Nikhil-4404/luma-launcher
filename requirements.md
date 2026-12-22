@@ -1,4 +1,9 @@
-# Luma 0.8.1 acceptance
+# Luma 0.9.0 acceptance
+
+- S1 Exclude app files and preferences from automatic backup and device transfer. Keep manual appearance exports independent of local privacy choices.
+- S2 Offer independent locks for Customize and hidden app management. Verify through Android when changing either switch. Never unlock on cancellation or a missing screen lock. Relock on Home or background. Leave ordinary Home and app launching available.
+- S3 Allow calendar previews to omit event titles at the query and on Home. Let the user choose which private photos and saved crops to remove. Preserve exported files, Android wallpapers and original images.
+- S4 Bound the bytes and dimensions of imported photos. Reject malformed icon names and oversized pack indexes. Bound both weather responses and fail through the existing unavailable state.
 
 - V5 Show the favorites dock beside the position controls. Reflect both axes during the gesture using Home’s available space, app order, layout, size, spacing and labels. Keep preview taps from launching apps. Preserve the selected position after leaving the editor.
 - V6 Offer a graphical hue and shade picker for accent, clock, icon tint, app names and alphabet. Preview the new color while dragging, compare it with the original and allow editing by hex. Invalid text cannot be applied. Cancel preserves the original draft and Use color returns the selection to the editor.
@@ -6,7 +11,7 @@
 - V1 Preserve the current setup on upgrade. Offer Autumn, Woodland, Graphite, Aurora, Mist and Afterglow. Support named local looks, reusable settings with existing artwork, explicit wallpaper targets and previews that leave system wallpaper alone.
 - V2 Provide Appearance, Layout and Gestures with a wallpaper preview. Edit icon rendering, shape, color, size, names, packs and individual icons. Keep settings usable with oversized or decorative Home fonts.
 - V3 Edit all 20 clocks with a movable preview, alignment, independent time and detail sizes, color, date formatting and optional weather. Keep dragging confined to editing. Allow each glass panel to be switched off.
-- V4 Preserve gesture navigation, existing offline assets and the permission set. Keep device identifiers, private media and app-specific icon choices out of portable files.
+- V4 Preserve gesture navigation, existing offline assets and the minimal permission set, adding USE_BIOMETRIC for S2. Keep device identifiers, private media and app-specific icon choices out of portable files.
 
 - M1 In 0.5.1 and later, show actual drawer content as the finger moves. Support a canceled swipe, pull dismissal, fast flicks, four persistent speed settings and system animation scaling. Keep search, alphabet scrubbing, favorites and Back functional.
 - P2 Deliver 11 new themes and Autumn. Offer five selectable variants per theme, optional font pairings, 59 new photographs with credits and original Autumn 1. Preserve the option to keep images private, imported images, the Autumn 1 star and the phone wallpaper option. Clear stars for retired images on upgrade or restore.

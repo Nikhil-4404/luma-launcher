@@ -1,0 +1,24 @@
+package app.cineproj.luma
+
+import java.io.File
+
+internal fun temporaryArtwork(files:File,cache:File)=listOf(
+    File(files,"pending.jpg"),File(files,"lock-pending.jpg"),
+    File(cache,"import-source.tmp"),File(cache,"picked.jpg"),File(cache,"wallpaper-crop.jpg")
+)
+
+internal fun privateArtwork(files:File)=mapOf(
+    -2 to File(files,"photo.jpg"),
+    -3 to File(files,"lock.jpg"),
+    CROPPED_HOME to File(files,"home-crop.jpg")
+).filterValues {it.exists()}
+
+// Only these fixed, app-private paths are eligible. Never follow a URI or an exported file.
+internal fun removeArtwork(files:File,cache:File,selected:Set<Int>):Set<Int>{
+    val targets=privateArtwork(files).filterKeys {it in selected}
+    val remaining=targets.filterValues { !it.delete() && it.exists() }.keys.toMutableSet()
+    for(temp in temporaryArtwork(files,cache)){
+        if(temp.exists() && !temp.delete())remaining.add(PICKED_PHOTO)
+    }
+    return remaining
+}

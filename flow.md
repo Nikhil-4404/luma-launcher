@@ -1,4 +1,4 @@
-# Luma 0.8 flows
+# Luma 0.9 flows
 
 1. The launcher icon checks the Android Home role. PreviewActivity offers a labeled preview or hands off to the Home task if selected. MainActivity remains the same Home component. Back dismisses panels and list layers before the Home root. Switching away from Luma is available through Android settings.
 2. Drag up for the drawer and release to settle. Reverse to cancel. Set animation speed in Home & gestures. Swipe up for the drawer, then scroll through favorites and the alphabet. Tap a letter to jump to a heading. Swipe down at the beginning to dismiss. Search via the floating icon or the Home shortcut. The hidden list and aliases apply to search and favorites.
@@ -13,3 +13,5 @@
 7. Hold empty Home wallpaper and choose Font packs. Tap a preset, choose any of the four font slots, preview the change, and adjust the relative app label size. The editor holds a draft. Apply commits the draft in one preference and returns Home. The back arrow or Android Back discards it. Reset restores system typography, the original clock face and 100% size after Apply.
 8. Optional calendar denial leaves Home usable. Weather uses a manually submitted city. Home and Preview share the current result, refresh when visible and due, and allow an immediate manual refresh. Turning weather off clears the in-memory result. Appearance export excludes personal images, app IDs, city, permissions and obsolete matching keys.
 9. Swipe up and tap the gear for Customize. Open Home & gestures → Swipe down and select Apps, Search, Customize or Off. Bindings to the removed launch history become Off. On upgrade or restore, old panel choices become Search. Swipe from the top edge for Android panels, repeating if the first swipe reveals the hidden status bar.
+10. Customize → Privacy & security. Authenticate with Android to change either lock. Opening protected settings prompts once per visit. Opening the protected hidden list and hiding an app each require verification. Cancel keeps protected content closed. Home or background clears access.
+11. Turn on Hide event titles in Privacy & security or At a glance to display the next event as Busy. In Remove private copies, review photos and the saved crop, then confirm deletion or cancel. Removing the active private image switches Luma to the existing Android Home background.

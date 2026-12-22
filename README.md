@@ -1,4 +1,4 @@
-# Luma 0.8.1 for Android
+# Luma 0.9.0 for Android
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
@@ -10,6 +10,17 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
   <img src="Screenshots/v081/right-end.png" width="23%" alt="Live horizontal and vertical placement controls">
   <img src="Screenshots/v081/shade-moving.png" width="23%" alt="Clock color preview during a drag">
 </p>
+
+## Privacy controls in 0.9.0
+
+Hold empty wallpaper and scroll down in **Customize → Privacy & security**.
+
+- **Lock Luma settings** asks for Android verification when you enter Customize, an editor or app options. **Lock hidden apps** protects access to the hidden list and the action to hide an app. Both start off. Enable either with your screen lock or a supported biometric. Luma receives only the result. Return Home or leave the launcher to lock it again.
+- These controls apply inside Luma. Other apps, Android settings and other launchers can still open installed apps. Keep a screen lock set on the phone. If you remove it, set one again to regain access.
+- **Hide event titles** keeps the event time or day and displays “Busy” instead of a title. This setting is also in **At a glance**. Calendar access stays optional.
+- **Remove private copies** lets you select the Home photo, lock photo and saved crop. Review your selection before tapping **Remove**. Deleting the current private wallpaper returns Luma to the Android background. Your original images, exported copies and the wallpapers already applied to Android stay in place.
+
+Luma excludes its private data from automatic Android backups and device transfers. **Save appearance** still exports a style file without the privacy switches. For wallpaper import, use a still image up to 32 MiB and 120 megapixels with neither side over 32,768 pixels.
 
 ## Live previews in 0.8.1
 
@@ -41,11 +52,13 @@ The first build downloads Gradle and the Android build tools into `.local`, runs
 
 ## Verification
 
+For 0.9.0, seven focused JVM tests covered input limits, calendar query columns and selective wallpaper cleanup. Android 10 and 16 emulators kept Luma as Home through the update. Verified the settings lock with an Android PIN, return to Home and the separate hidden list lock on Android 16. Physical sensors, an actual device transfer and OPPO firmware remain untested.
+
 The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the signed update from 0.8.0 kept the Home role. Both placement sliders moved the favorites during a drag, and the clock color survived a reboot. The [screenshots](Screenshots/v081) show these editors. Other devices, large type and landscape layouts have limited coverage. The original development workspace keeps detailed test notes in `status.md`.
 
 ## Update or install
 
-1. Copy **Luma.apk** or the original **Luma-0.8.1.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+1. Copy **Luma.apk** or the signed **Luma-0.9.0.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
 2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
 3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
 
