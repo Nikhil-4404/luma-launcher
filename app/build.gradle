@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+android {
+    namespace 'app.cineproj.luma'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.cineproj.luma'
+        minSdk 29
+        targetSdk 36
+        versionCode 15
+        versionName '0.8.1'
+    }
+    signingConfigs {
+        debug { storeFile rootProject.file('.local/android/debug.keystore') }
+        personal {
+            def secret = rootProject.file('.local/signing/key.pass')
+            if (secret.exists()) {
+                storeFile rootProject.file('.local/signing/luma.p12')
+                storePassword secret.text.trim()
+                keyAlias 'luma'
+                keyPassword secret.text.trim()
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.personal
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro'
+        }
+    }
+    buildFeatures { compose true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2025.09.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.core:core-ktx:1.17.0'
+    testImplementation 'junit:junit:4.13.2'
+}

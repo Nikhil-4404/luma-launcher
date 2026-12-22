@@ -1,0 +1,39 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+    <!-- Android DeskClock protects its Show alarms screen with this permission. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+    <queries>
+        <intent><action android:name="org.adw.launcher.THEMES"/></intent>
+        <intent><action android:name="com.novalauncher.THEME"/></intent>
+        <intent><action android:name="com.teslacoilsw.launcher.THEME"/></intent>
+        <intent><action android:name="com.gau.go.launcherex.theme"/></intent>
+        <intent><action android:name="com.anddoes.launcher.THEME"/></intent>
+        <intent><action android:name="android.intent.action.SHOW_ALARMS"/></intent>
+        <intent><action android:name="android.intent.action.SET_ALARM"/></intent>
+        <intent><action android:name="android.intent.action.SHOW_TIMERS"/></intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+    <application android:name=".LumaApplication" android:label="Luma" android:icon="@drawable/luma" android:theme="@style/Luma"
+        android:allowBackup="false" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
+        <activity android:name=".MainActivity" android:taskAffinity="" android:clearTaskOnLaunch="true" android:stateNotNeeded="true" android:exported="true" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".PreviewActivity" android:exported="true" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

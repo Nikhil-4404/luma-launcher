@@ -1,0 +1,42 @@
+# Luma 0.8.1 acceptance
+
+- V5 Show the favorites dock beside the position controls. Reflect both axes during the gesture using Home’s available space, app order, layout, size, spacing and labels. Keep preview taps from launching apps. Preserve the selected position after leaving the editor.
+- V6 Offer a graphical hue and shade picker for accent, clock, icon tint, app names and alphabet. Preview the new color while dragging, compare it with the original and allow editing by hex. Invalid text cannot be applied. Cancel preserves the original draft and Use color returns the selection to the editor.
+
+- V1 Preserve the current setup on upgrade. Offer Autumn, Woodland, Graphite, Aurora, Mist and Afterglow. Support named local looks, reusable settings with existing artwork, explicit wallpaper targets and previews that leave system wallpaper alone.
+- V2 Provide Appearance, Layout and Gestures with a wallpaper preview. Edit icon rendering, shape, color, size, names, packs and individual icons. Keep settings usable with oversized or decorative Home fonts.
+- V3 Edit all 20 clocks with a movable preview, alignment, independent time and detail sizes, color, date formatting and optional weather. Keep dragging confined to editing. Allow each glass panel to be switched off.
+- V4 Preserve gesture navigation, existing offline assets and the permission set. Keep device identifiers, private media and app-specific icon choices out of portable files.
+
+- M1 In 0.5.1 and later, show actual drawer content as the finger moves. Support a canceled swipe, pull dismissal, fast flicks, four persistent speed settings and system animation scaling. Keep search, alphabet scrubbing, favorites and Back functional.
+- P2 Deliver 11 new themes and Autumn. Offer five selectable variants per theme, optional font pairings, 59 new photographs with credits and original Autumn 1. Preserve the option to keep images private, imported images, the Autumn 1 star and the phone wallpaper option. Clear stars for retired images on upgrade or restore.
+- T4 Provide 12 packs and 27 font files with licenses. Include Google Sans, Pixelify Sans and Silkscreen. Verify saved pack IDs, app labels, clock and digit choices. Preserve the previous four packs.
+
+- W4 From 0.6.3, sync new theme artwork, manual wallpapers, imported Home photos and enabled daily rotation to Android Home by default. Automatic sync targets FLAG_SYSTEM only. Explicit destination choices follow W6. Retain a private option. Installing, restoring a backup, previewing or applying an accent alone must never initiate a write. Match Home now applies the current image. Disabling sync leaves the last Android image intact.
+- W5 After applying art with sync on, check Android Home by ID and inspect native Recents and the return gesture from an app. Confirm the wallpaper persists when switching launchers. Record system tints or a solid backdrop separately from wallpaper write results. With sync off, independent Recents art remains subject to the [platform limitation](README.md#system-recents).
+
+- H6 Show a gear in the drawer before searching. Mirror it with the index, preserve long press, offer an optional gear on Home and keep favorites accessible.
+- H7 From 0.6.1, remove the panel service, prompts and actions. Keep Android top-edge gestures available. Keep Apps, Search, Customize and Off. Map old system panel actions to Search on update or restore. Verify the signed manifest excludes accessibility services, notification listeners and SMS read or receive permissions.
+- W6 Open the lock editor directly. Choosing a photo or Use Home art previews the source. Done and Apply commit the crop, zoom and dimming without the sample clock. Remove the JPEG export from this editor. Provide Home only, Lock only and Both in the editor, image gallery and theme previews. Verify wallpaper IDs before reporting success. A lock-only choice must preserve Home artwork, theme, fonts and sync settings.
+- H8 Remove the Luma shortcuts list, launch tracking, history controls and gesture choice. Retire saved and restored bindings to Off. Keep Android Recents and favorites.
+- W7 For private art, start with an opaque background and retain the selected art on the Home window. Only Show phone wallpaper or a confirmed match may use the system wallpaper. Compare app-to-Home gesture frames with different private and phone art. Track any system-owned frames separately from Luma frames and W5.
+
+## Retained behavior
+
+- T1 Offer the approved Orbit, Novel, Arcade and Script combinations and the original 15 local fonts. Support separate interface and alphabet, clock, app names and favorites, and other numbers. Include a one-tap uniform font, reset, and 80–130% relative label size.
+- T2 Preview Home, Apps and Settings against four sample backgrounds. Cancel leaves the saved appearance alone. Apply persists across relaunches without changing Home wallpaper, clock placement, favorites or Android system text.
+- T3 Older installations and backup files retain existing face selections. Save and restore the new choices using stable identifiers. Invalid font settings fall back safely.
+
+- H4 Open the drawer with the first visible group about one third down the screen. A normal scroll consumes that gap and fills the viewport. Allow an adjustable opening height and wallpaper transparency, with search and alphabet available.
+- H5 Home favorites are optional. Support horizontal, vertical and grid arrangements with placement, sizing, labels and ordering. Never launch hidden or removed apps from Home or search.
+- C2 Expose a direct time size control with a preview. Preserve existing clock size, placement and the scale of date and details during upgrade.
+
+- H1 Preserve the Home component and signing identity on upgrade. Android Home and preview have separate tasks. Show the current role, request it through Android and keep preview usable if declined. Returning Home collapses overlays. Back dismisses one layer and stays on active Home. Apps, Recents and system navigation retain Android task behavior.
+- H2 One vertically scrolling Favorites and A–Z list. Finger-driven reveal and dismissal from the list at the top. Jump to sections from either edge with a visible letter above or beside the thumb. Retain search, 1/3/5/10 second hiding or a pinned index, app actions and ordering.
+- H3 Independent status visibility. Draw behind the transparent status area, adapt icon contrast, offer timed reveal and a system-managed fallback. Keep Android edge gestures available.
+- C1 Lock clock placement on Home. Edit freely from Clock settings with nine anchors, X/Y, size, reset, apply and cancel. Preserve style, placement and 55–220% size across updates. Tap launches alarms with fallback, clock app, stopwatch, chosen app or nothing.
+- P1 Keep 12 themes, 60 offline designs, photo import, daily rotation and accent only. Keep font and clock changes inside Luma.
+- D1 No app inventory transmission, storage or location permission. A picked image stays local until the owner applies it to Android or exports a copy. Preserve optional calendar and weather. Export appearance without device app IDs or runtime permissions.
+- Q2 Coalesce app changes without losing callbacks during an active refresh. Preserve visible sort order, hidden apps, aliases, unique favorites and prefix-first search. Avoid overlapping full-size image decodes within an activity. Release cached images on memory pressure.
+- Q3 Schedule optional forecasts only while visible. Reuse the same city's successful forecast for up to two hours, back off after failure and allow immediate manual refresh. Preserve the permission set and installed user data.
+- Q1 Keep API 29 minimum. Verify signed upgrade on Android 16 with both navigation modes. Test indexing, geometry, settings, Back and gestures. Profile a release build and report limits. Targets are frame delivery at the device's refresh rate and local search under 100 ms with 300 apps.

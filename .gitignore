@@ -1,0 +1,35 @@
+# Local toolchains, caches and build products
+.local/
+.gradle/
+.kotlin/
+**/build/
+.idea/
+*.iml
+*.log
+*.apk
+*.aab
+*.idsig
+/Releases/
+
+# Machine settings and signing material
+local.properties
+key.properties
+keystore.properties
+signing.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+*.pass
+
+# The workspace keeps the design archive, device journal and older captures.
+Designs/
+/status.md
+/Screenshots/*
+!/Screenshots/v080/
+!/Screenshots/v081/
+/Screenshots/v080/index.html

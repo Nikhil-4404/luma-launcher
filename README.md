@@ -1,0 +1,138 @@
+# Luma 0.8.1 for Android
+
+Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
+
+[Build from source](#build-from-source) · [Install](#update-or-install) · [Verification](#verification) · [Home screen gallery](Screenshots/v080)
+
+<p>
+  <img src="Screenshots/v080/Autumn.png" width="23%" alt="Autumn clock on a sunset wallpaper">
+  <img src="Screenshots/v080/Woodland.png" width="23%" alt="Woodland with tonal favorites">
+  <img src="Screenshots/v081/right-end.png" width="23%" alt="Live horizontal and vertical placement controls">
+  <img src="Screenshots/v081/shade-moving.png" width="23%" alt="Clock color preview during a drag">
+</p>
+
+## Live previews in 0.8.1
+
+[Moving favorites](Screenshots/v081/up-moving.png) · [Clock color](Screenshots/v081/shade-moving.png) · [Icon color](Screenshots/v081/iconColor.png)
+
+- **Customize → Layout → Favorites**. Turn on **Show favorites on Home**. Drag either position slider and watch the group move. Tap the preview to enlarge it. Positions save when you release the slider. A row that fills the screen has little room to move sideways. Reduce icon size or spacing to give it more room.
+- **Customize → Appearance → Colors**. Tap **Custom**, drag along the rainbow for hue, then drag across the shade area for saturation and up or down for brightness. Compare **Current** and **New** on screen. Tap **Current** to start over. **Use color** returns to the editor and **Apply** saves your choice. The same picker is in Clock and in App icons for styles that use a tint. Hex entry is optional.
+
+## Try the six Home looks
+
+Hold empty wallpaper, then open **Appearance → Home looks**. Try Autumn for a quiet clock, Woodland for a row of tinted icons, Graphite for a vertical list, Aurora for pixel art, Mist for dark type on a light background or Afterglow for translucent panels. You can expand a preview before applying. **Keep my wallpaper** changes the design around the image you already use. **Luma only** keeps new art inside the launcher.
+
+- **Appearance** opens the clock, app icons, fonts, wallpaper and color editors. Use **Save as new look** to keep your design on this phone. Find it in **Home looks** to reapply, rename or delete it. The photo itself stays in its original Luma slot. Replacing that photo can make older looks fall back to your current wallpaper.
+- **App icons** offers Original, Tonal, Outline and Pixel. Try a shape, change spacing and size, match the Home size or pick an individual symbol. Install a compatible Android icon pack and select it under **Icon packs**. Missing entries fall back to the selected style. Some stylized icons use initials.
+- **Layout** changes favorites, app names, the alphabet, drawer height, transparency and floating controls. **Gestures** changes shortcuts, motion and touch feedback.
+- **Apply** commits edits. Back discards changes in the current draft. Opening another editor from Customize saves the current Customize controls. The editor may use sample apps and weather. Choose your city under **At a glance** for a real forecast.
+
+## Build from source
+
+On Windows, install JDK 21 and PowerShell 7. Check that `JAVA_HOME` in `environment.ps1` points to your JDK. In the project root run
+
+```powershell
+pwsh -NoProfile -File .\build.ps1
+```
+
+The first build downloads Gradle and the Android build tools into `.local`, runs the unit tests and creates a signed `Luma.apk` in the project root. See [build notes](techstack.md) for details and [photo credits](tools/photos.csv) and [font licenses](app/src/main/assets/licenses) for the bundled assets.
+
+**Keep the signing material private.** A fresh checkout creates its own key on first build. To update an existing installation, use its original signing key and password. Keep a private backup of `.local/signing`. Git excludes that directory and the compiled APKs.
+
+## Verification
+
+The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the signed update from 0.8.0 kept the Home role. Both placement sliders moved the favorites during a drag, and the clock color survived a reboot. The [screenshots](Screenshots/v081) show these editors. Other devices, large type and landscape layouts have limited coverage. The original development workspace keeps detailed test notes in `status.md`.
+
+## Update or install
+
+1. Copy **Luma.apk** or the original **Luma-0.8.1.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
+3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
+
+## Wallpaper privacy and controls
+
+Choose **Home only**, **Lock only** or **Both** in Wallpapers, Themes or the lock editor. Home and Both update the Android wallpaper other launchers use. Lock only leaves your Home wallpaper and theme settings alone. A lock wallpaper can be seen before unlocking your phone.
+
+**Sync Android Home** is on by default. Daily rotation and Match Home now update Home only. With sync off, **Luma only** is the default in Wallpapers and Themes. You can still choose an Android destination for an individual image.
+
+Installing this update leaves your current wallpaper in place. To share an existing Luma image, hold blank wallpaper and choose **Wallpaper → Match Home now** once. Future choices sync automatically. You can also simply apply a new wallpaper or theme.
+
+To keep future artwork private, turn off **Wallpaper → Sync Android Home** before choosing an image. Turning it off leaves Android’s last image in place. Turning it back on applies the current Luma image. If you change the background in Android, automatic rotation stops writing to Android until you match again or apply new artwork.
+
+Swipe up and tap the **gear above Search**, or hold blank wallpaper. In **Home & gestures**, turn on **Settings gear on Home** for direct access.
+
+In **Home & gestures**, choose **Apps**, **Search**, **Customize** or **Off**. Saved gestures that opened the retired Luma shortcuts list become Off.
+
+To see notifications or Quick Settings, swipe down from the very top edge. If the first swipe reveals the hidden status bar, swipe down again. Android handles these gestures. Luma 0.6.1 removed the accessibility service and its setup prompts.
+
+## Try the font packs
+
+Hold empty wallpaper, then tap **Fonts**. Pick a pack and tap **Home**, **Apps** or **Settings** to preview it. The four wallpaper circles change only the preview. Tap **Apply** to save or use Back to cancel. Installing the update preserves your previous style.
+
+| Pack | Interface and alphabet | Clock | App names and favorites | Other numbers |
+| --- | --- | --- | --- | --- |
+| Pixel | Google Sans | Google Sans | Google Sans | Google Sans |
+| Pixel Art | Pixelify Sans | Silkscreen | Pixelify Sans | Pixelify Sans |
+| Vector | Space Grotesk | Oxanium | Space Grotesk | Oxanium |
+| Linen | Outfit | DM Serif Display | Outfit | DM Serif Display |
+| Pebble | Quicksand | Outfit | Quicksand | Outfit |
+| Console | DM Mono | VT323 | DM Mono | VT323 |
+| Muse | Josefin Sans | Josefin Sans | Josefin Sans | Space Grotesk |
+| Sketch | Outfit | Patrick Hand | Patrick Hand | Patrick Hand |
+| Orbit | Righteous | Audiowide | Righteous | Space Mono |
+| Novel | System | Abril Fatface | System | Abril Fatface |
+| Arcade | Space Mono | Press Start 2P | Space Mono | Space Mono |
+| Script | System | Allura | Poiret One | Righteous |
+
+Tap a font row for individual choices. **Use interface font everywhere** copies your interface choice to all four slots. **App name size** scales the base label size from 80% to 130%. **Reset → Apply** restores Luma's default fonts and the current clock design's own typeface. Selecting a design under **Clock → Style** restores that clock's typeface and keeps the other font choices.
+
+The editor controls use system text so they stay legible. The app previews use visible apps, the current time and a sample temperature. Android controls the status bar, lock screen, system Recents and system dialogs. Other apps keep their own typography. Font choices are included in **Save appearance** and **Restore appearance**.
+
+## Other controls
+
+Hold an empty part of Home to open **Customize**.
+
+- **Home & gestures** lets you adjust **Opening position** and **Wallpaper transparency**. The first apps start about a third down the screen. The gap scrolls away. Use 0% opening position for an immediate full list, or 100% transparency for no added drawer tint.
+- **Favorites → Choose apps** lets you select multiple apps. Turn on **Show favorites on Home** for a horizontal row, vertical column or grid. Adjust names, icon size, placement, columns and order. Auto puts them at the opposite end from the clock. You can also choose an exact position. Swipe through long lists.
+- **Clock → Style** includes separate **Time size** and **Date size** sliders. Hold the time to go there directly. Large faces fit within the display, so the maximum visible size depends on the font and screen.
+- **Lock screen** starts with **Lock only** selected. Tap **Choose photo**, **Use Home art** or a thumbnail. Adjust the crop and dimming, then tap **Done** or the apply button. Back leaves the device wallpapers unchanged. The sample time stays out of the image. When Luma follows an external phone wallpaper, pick the original photo to reuse it.
+
+### System Recents
+
+The bottom swipe and hold or the Recents button opens Android’s own switcher. Matching gives it the same Home artwork as Luma. The phone may tint, crop or blur the image or use a solid background. Luma’s dimming slider only affects Luma.
+
+## Everyday controls
+
+| Gesture | Result with default settings |
+| --- | --- |
+| Tap empty wallpaper | Reveal or hide the index. If pinned, open search |
+| Drag up or down on the index | Show a large letter beside your thumb and jump to that heading |
+| Swipe up on wallpaper | Favorites and all visible apps in one scrolling list |
+| Scroll in the middle | Move freely between sections |
+| Pull down at the beginning of the list | Dismiss the list |
+| Double-tap empty wallpaper | Off by default. Change it in Home & gestures |
+| Swipe down in the middle of Home | Search apps |
+| Swipe down near the top | Reveal the status bar for three seconds. The top edge also handles Android notification gestures |
+| Hold an app | Pin, hide, rename or open Android app info |
+| Tap the time | Open alarms, with a Clock app fallback |
+| Hold the time | Clock style, position, size and tap action |
+| Tap date, event or weather | Agenda or forecast |
+| Hold empty wallpaper or hold the floating search button | Customize |
+
+**Home & gestures** changes swipe actions, double tap, hold, haptic feedback, index side, letter timeout, status visibility and app labels. Android’s temporary bar is available as a compatibility option. It may include a tinted strip. Android controls the Recents background, transitions and the notification shade.
+
+## Clock and artwork
+
+The clock stays locked on Home. Go to **Clock → Position**. Drag in the preview or expand it, choose any of the nine anchors, or adjust horizontal and vertical position. **Apply** saves and Back discards the draft. Under **Clock → Details → Tap the time**, choose alarms, a clock app, Luma’s session stopwatch, a chosen app or no action.
+
+**Themes** has 12 presets. Use the accent alone to keep your background. **Wallpaper** includes 60 portrait backgrounds at 1080 × 2400 or higher, saved designs, rotation, photo import and dimming. Use automatic contrast or choose a dark or light clock.
+
+- **Show phone wallpaper** follows the existing Android background. **Save a copy** exports a Home image. Picking a new image opens a preview so you can choose where to apply it.
+
+## Data and limitations
+
+Luma supports Android 10 and newer and personal-profile apps. No ads, subscriptions, accounts, usage analytics or developer backend. Hiding an app removes it from Luma’s lists. Appearance exports exclude app choices, personal photos, lock art, calendar, city and access grants. The alarm permission lets Luma open supported Clock screens. Luma never creates or edits alarms.
+
+Optional **At a glance** features include local calendar events and online Celsius forecasts. Event titles can be visible on Home. The city name and matching coordinates go to [Open-Meteo](https://open-meteo.com/en/terms) for the forecast. This personal build uses their non-commercial service and GeoNames via Open-Meteo. Forecasts refresh while Luma is visible. A result is reused in memory for up to two hours. After a failure Luma waits 15 minutes before retrying automatically. Use **Refresh forecast** for an immediate retry. No GPS access. Clock designs use system and licensed fonts with credits in About.
+
+Keep `.local/signing` private and intact for future updates. Only the APK goes to your phone. See [build notes](techstack.md) for rebuilding.

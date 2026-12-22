@@ -1,0 +1,342 @@
+package app.cineproj.luma
+
+import android.content.Context
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import org.json.JSONObject
+import org.json.JSONArray
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+class Settings(context: Context,source:Settings?=null) {
+    // A draft has the same delegates as the real Home, with no disk writes.
+    private val draft=source!=null
+    private val options=linkedMapOf<String,Option<*>>()
+    private var batch:android.content.SharedPreferences.Editor?=null
+    private fun values()=options.mapValues {it.value.read()}
+    val prefs = context.getSharedPreferences("home",Context.MODE_PRIVATE)
+    init { if(!draft){
+        val old=prefs.all
+        val migration=lazy {prefs.edit()}
+        for((name,fallback) in mapOf("swipeUp" to 0,"swipeDown" to 1,"doubleTap" to 3,"hold" to 2)){
+            val action=old[name] as? Int ?: continue
+            if(validGesture(action,fallback)!=action)migration.value.putInt(name,validGesture(action,fallback))
+        }
+        if("rememberRecent" in old)migration.value.remove("rememberRecent")
+        if(migration.isInitialized())migration.value.apply()
+        val catalog=old["photoCatalog"] as? Int ?: 1
+        if(catalog!=PHOTO_CATALOG){
+            // Migrate all indexes and the format marker together before Compose reads them.
+            prefs.edit()
+                .putInt("wall",compatibleWall(old["wall"] as? Int ?: -1,catalog))
+                .putInt("lockArt",compatibleWall(old["lockArt"] as? Int ?: AUTUMN_WALL,catalog,true))
+                .putInt("theme",compatibleTheme(old["theme"] as? Int ?: 11,catalog))
+                .putString("saves",compatibleStars(old["saves"] as? String ?: "",catalog))
+                .putInt("photoCatalog",PHOTO_CATALOG).apply()
+        }
+    }}
+    // One snapshot after migration, released as soon as the delegates are initialized.
+    private var initial:Map<String,*> = source?.values() ?: prefs.all
+    private inner class Option<T:Any>(val default:T):ReadWriteProperty<Any?,T> {
+        private lateinit var state:MutableState<T>
+        @Suppress("UNCHECKED_CAST")
+        operator fun provideDelegate(owner: Any?, key: KProperty<*>): Option<T> {
+            options[key.name]=this
+            val old=initial[key.name]
+            state=mutableStateOf(if(old!=null && default.javaClass==old.javaClass) old as T else default)
+            return this
+        }
+        fun read():Any=state.value
+        @Suppress("UNCHECKED_CAST")
+        fun assign(name:String,value:Any){if(value.javaClass==default.javaClass)write(name,value as T)}
+        override fun getValue(thisRef:Any?,property:KProperty<*>)=state.value
+        override fun setValue(thisRef:Any?,property:KProperty<*>,value:T) {
+            write(property.name,value)
+        }
+        private fun write(name:String,value:T) {
+            if(state.value==value && (draft || prefs.contains(name)))return
+            state.value=value
+            if(draft)return
+            val edit=batch ?: prefs.edit()
+            when(value) {
+                is Boolean -> edit.putBoolean(name,value)
+                is Float -> edit.putFloat(name,value)
+                is Int -> edit.putInt(name,value)
+                is String -> edit.putString(name,value)
+                else -> error("Bad preference")
+            }
+            if(batch==null)edit.apply()
+        }
+    }
+    var welcome by Option(true)
+    var posX by Option(.12f)
+    var posY by Option(.30f)
+    var scale by Option(100)
+    var detailScale by Option(scale)
+    // Capture the pre-upgrade date size once, before the time can be resized independently.
+    init { if (!draft && !prefs.contains("detailScale")) detailScale=scale }
+    var drawerStart by Option(34)
+    var drawerTransparency by Option(51)
+    var homePins by Option(false)
+    var pinLayout by Option(0)
+    var pinX by Option(50)
+    var pinY by Option(-1)
+    val favoriteHeight get()=if(pinY>=0) pinY else if(posY>.5f) 5 else 93
+    var pinSize by Option(41)
+    var pinLabels by Option(false)
+    var pinColumns by Option(4)
+    var lockArt by Option(AUTUMN_WALL)
+    var lockPhotoVersion by Option(0)
+    var cropVersion by Option(0)
+    var lockDim by Option(10)
+    fun resetLockCrop(dim:Int=0){
+        lockDim=dim
+        lockX=50
+        lockY=50
+        lockZoom=100
+    }
+    var lockZoom by Option(100)
+    var lockX by Option(50)
+    var lockY by Option(50)
+    // Never reuse a pre-0.5 link, whose image IDs refer to a retired catalog.
+    init {
+        val retired=listOf("syncHome","matchOffered","lastAndroidId","syncedSource")
+        if(!draft && retired.any(prefs::contains)){
+            val edit=prefs.edit()
+            retired.forEach { edit.remove(it) }
+            edit.apply()
+        }
+    }
+    var motion by Option(2)
+    var homeGear by Option(false)
+    var style by Option(0)
+    var date by Option(true)
+    var hour by Option(0)
+    var event by Option(false)
+    var city by Option("")
+    var hideStatus by Option(true)
+    var hideRail by Option(true)
+    var delaySeconds by Option(3)
+    var left by Option(false)
+    var systemReveal by Option(false)
+    var haptics by Option(1)
+    var swipeUp by Option(0)
+    var swipeDown by Option(1)
+    var doubleTap by Option(3)
+    var hold by Option(2)
+    var autoText by Option(!prefs.contains("darkText"))
+    var timeAction by Option(0)
+    var timeTarget by Option("")
+    var theme by Option(11)
+    var wall by Option(-1) // -1 system, -2 imported photo
+    // These are device-local. A previous selection alone never authorizes a write.
+    var syncAndroidHome by Option(true)
+    var linkedHomeId by Option(0)
+    var linkedArtwork by Option("")
+    var dim by Option(14)
+    var darkText by Option(false)
+    var rotate by Option(false)
+    var photoVersion by Option(0)
+    var icons by Option(true)
+    var textSize by Option(16)
+    var rowHeight by Option(49)
+    var face by Option(0)
+    var fontSpec by Option("")
+    fun fonts()=FontSet.decode(fontSpec,face)
+    fun applyFonts(fonts:FontSet){fontSpec=fonts.encode()}
+    var pins by Option("")
+    var hidden by Option("")
+    var saves by Option("")
+    var aliases by Option("{}")
+    var look by Option(-1)
+    var accentColor by Option(0)
+    var clockColor by Option(0)
+    var appColor by Option(0)
+    var railColor by Option(0)
+    var iconColor by Option(0)
+    var iconMode by Option(0)
+    var iconShape by Option(1)
+    var drawerIconSize by Option(33)
+    var iconGap by Option(14)
+    var drawerNames by Option(true)
+    var clockGlass by Option(false)
+    var dockGlass by Option(false)
+    var glassAlpha by Option(22)
+    var glassBlur by Option(18)
+    var clockShadow by Option(45)
+    var dateFormat by Option(5)
+    var dateAlign by Option(0)
+    var showWeather by Option(true)
+    var twoTone by Option(false)
+    var railSize by Option(15)
+    var railHeight by Option(16)
+    var railOffset by Option(50)
+    var railMarker by Option(0)
+    var railZoom by Option(115)
+    var flatIcons by Option(false)
+    var iconLink by Option(false)
+    var followColors by Option(false)
+    var drawerBlur by Option(0)
+    var dockGap by Option(14)
+    var gearSize by Option(49)
+    var gearAlpha by Option(86)
+    var drawerTools by Option(0)
+    var iconPack by Option("")
+    var iconChoices by Option("{}")
+    var savedLooks by Option("{}")
+    init { initial=emptyMap<String,Any>() }
+
+    private val extraKeys=setOf("look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap","drawerNames","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign","showWeather","twoTone","railSize","railHeight","railOffset","railMarker","railZoom","flatIcons","iconLink","followColors","drawerBlur","dockGap","gearSize","gearAlpha","drawerTools")
+    fun applyFrom(other:Settings,keys:Set<String>){
+        check(!draft && other.draft)
+        val edit=prefs.edit()
+        batch=edit
+        try {keys.forEach {name->options.getValue(name).assign(name,other.options.getValue(name).read())}}
+        finally {batch=null;edit.apply()}
+    }
+    fun applyLook(other:Settings,keepWall:Boolean){
+        val kept=if(keepWall)setOf("wall","rotate","saves","dim") else setOf("wall","rotate","saves")
+        applyFrom(other,(portable-kept)+setOf("iconPack","iconChoices","pins"))
+        if(!keepWall)rotate=false
+    }
+    fun color()=if(accentColor==0)themes[theme].accent else Color(accentColor)
+    fun settingsColor()=safeTint(color())
+    fun tint()=if(iconColor==0)settingsColor() else Color(iconColor)
+    fun inkColor(fallback:Color)=if(clockColor!=0)Color(clockColor) else fallback
+    val overrides by derivedStateOf {runCatching {
+        val obj=JSONObject(iconChoices)
+        obj.keys().asSequence().associateWith {obj.optString(it)}
+    }.getOrDefault(emptyMap())}
+    fun setChoice(id:String,value:String){
+        val choices=JSONObject(overrides)
+        if(value.isBlank())choices.remove(id) else choices.put(id,value)
+        iconChoices=choices.toString()
+    }
+    val pinned by derivedStateOf {pins.split('|').filter(String::isNotBlank).distinct()}
+    val blocked by derivedStateOf {hidden.split('|').filter(String::isNotBlank).toSet()}
+    val favorites by derivedStateOf {saves.split('|').filter(String::isNotBlank).toSet()}
+    private val appNames by derivedStateOf {
+        try {
+            val obj=JSONObject(aliases)
+            obj.keys().asSequence().associateWith { obj.getString(it) }
+        } catch (_:org.json.JSONException) { emptyMap() }
+    }
+    fun names()=appNames
+    fun preset(i:Int,image:Int,paired:Boolean) {
+        require(image in i*5..i*5+4)
+        val preset=themes[i]
+        theme=i
+        accentColor=0;followColors=false;look=-1;clockColor=0;twoTone=false
+        wall=image
+        rotate=false
+        style=preset.clock
+        if(paired)applyFonts(preset.typography.copy(size=fonts().size))
+        darkText=false
+        autoText=true
+        dim=preset.dim
+    }
+    // Portable appearance settings, excluding local app IDs, images and data permissions.
+    private val portable = setOf("drawerStart","drawerTransparency","homePins","pinLayout","pinX","pinY",
+        "pinSize","pinLabels","pinColumns","detailScale","posX","posY","scale","style","date","hour","hideStatus","hideRail",
+        "systemReveal","motion","homeGear","haptics","swipeUp","swipeDown","doubleTap","hold","autoText",
+        "delaySeconds","left","theme","wall","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves") + extraKeys
+    fun export(): String {
+        val json=JSONObject().put("luma",1).put("photoCatalog",PHOTO_CATALOG)
+        values().filterKeys { it in portable }.forEach { (k,v) ->json.put(k,v) }
+        return json.toString()
+    }
+    fun restore(data:String) {
+        
+        val j=JSONObject(data)
+        require(j.getInt("luma")==1)
+        fun num(k:String,default:Int,min:Int,max:Int) = j.optInt(k,default).coerceIn(min,max)
+        // Validate both before writing either coordinate to the Home preferences.
+        val x=restoredPosition(j.optDouble("posX",.12))
+        val y=restoredPosition(j.optDouble("posY",.30))
+        if(!draft){iconPack="";iconChoices="{}"}
+        drawerStart=num("drawerStart",34,0,60)
+        drawerTransparency=num("drawerTransparency",51,0,100)
+        homePins=j.optBoolean("homePins",false)
+        pinLayout=num("pinLayout",0,0,2)
+        pinX=num("pinX",50,0,100)
+        pinY=num("pinY",-1,-1,100)
+        pinSize=num("pinSize",41,24,64)
+        pinLabels=j.optBoolean("pinLabels",false)
+        pinColumns=num("pinColumns",4,2,6)
+        posX=x
+        posY=y
+        scale=num("scale",100,55,220);style=num("style",0,0,19);date=j.optBoolean("date",true)
+        detailScale=num("detailScale",scale,55,220)
+        hour=num("hour",0,0,2);hideStatus=j.optBoolean("hideStatus",true);hideRail=j.optBoolean("hideRail",true)
+        delaySeconds=num("delaySeconds",3,1,10).takeIf { it in listOf(1,3,5,10) }?:3
+        systemReveal=j.optBoolean("systemReveal")
+        haptics=num("haptics",1,0,3)
+        swipeUp=validGesture(j.optInt("swipeUp",0),0)
+        swipeDown=validGesture(j.optInt("swipeDown",1),1)
+        motion=num("motion",2,0,3)
+        homeGear=j.optBoolean("homeGear",false)
+        doubleTap=validGesture(j.optInt("doubleTap",3),3)
+        hold=validGesture(j.optInt("hold",2),2)
+        autoText=j.optBoolean("autoText",false)
+        left=j.optBoolean("left")
+        val catalog=j.optInt("photoCatalog",1)
+        theme=compatibleTheme(j.optInt("theme",11),catalog)
+        wall=compatibleWall(j.optInt("wall",-1),catalog)
+        dim=num("dim",14,0,75);darkText=j.optBoolean("darkText");icons=j.optBoolean("icons",true)
+        textSize=num("textSize",16,14,26);rowHeight=num("rowHeight",49,48,78)
+        face=num("face",0,0,3)
+        applyFonts(FontSet.decode(j.optString("fontSpec",""),face))
+        look=num("look",-1,-1,5)
+        accentColor=j.optInt("accentColor",0).takeIf {it ushr 24==255} ?: 0
+        clockColor=j.optInt("clockColor",0).takeIf {it ushr 24==255} ?: 0
+        appColor=j.optInt("appColor",0).takeIf {it ushr 24==255} ?: 0
+        railColor=j.optInt("railColor",0).takeIf {it ushr 24==255} ?: 0
+        iconColor=j.optInt("iconColor",0).takeIf {it ushr 24==255} ?: 0
+        iconMode=num("iconMode",0,0,3)
+        iconShape=num("iconShape",1,0,4)
+        drawerIconSize=num("drawerIconSize",33,24,64)
+        iconGap=num("iconGap",14,0,30)
+        drawerNames=j.optBoolean("drawerNames",true)
+        clockGlass=j.optBoolean("clockGlass",false)
+        dockGlass=j.optBoolean("dockGlass",false)
+        glassAlpha=num("glassAlpha",22,5,85)
+        glassBlur=num("glassBlur",18,0,32)
+        clockShadow=num("clockShadow",45,0,100)
+        dateFormat=num("dateFormat",5,0,5)
+        dateAlign=num("dateAlign",0,0,2)
+        showWeather=j.optBoolean("showWeather",true)
+        twoTone=j.optBoolean("twoTone",false)
+        railSize=num("railSize",15,10,20)
+        railHeight=num("railHeight",16,12,27)
+        railOffset=num("railOffset",50,0,100)
+        railMarker=num("railMarker",0,0,2)
+        railZoom=num("railZoom",115,100,165)
+        flatIcons=j.optBoolean("flatIcons",false)
+        iconLink=j.optBoolean("iconLink",false)
+        followColors=j.optBoolean("followColors",false)
+        drawerBlur=num("drawerBlur",0,0,32)
+        dockGap=num("dockGap",14,0,40)
+        gearSize=num("gearSize",49,39,64)
+        gearAlpha=num("gearAlpha",86,0,100)
+        drawerTools=num("drawerTools",0,0,2)
+        rotate=j.optBoolean("rotate")
+        saves=compatibleStars(j.optString("saves"),catalog)
+    }
+}
+data class Theme(val name:String,val accent:Color,val clock:Int,val pack:String,val dim:Int=16){
+    val typography:FontSet get()=packs.first {it.name==pack}.fonts
+}
+val themes=listOf(
+    Theme("Borealis",Color(0xff87ecd9),1,"Pixel",12),
+    Theme("Woodland",Color(0xffb6d5a4),11,"Linen",18),
+    Theme("Sea Glass",Color(0xff87d9ed),2,"Pebble",20),
+    Theme("Stillwater",Color(0xff98cafb),12,"Muse",20),
+    Theme("Badlands",Color(0xffffb082),16,"Vector"),
+    Theme("Stardust",Color(0xffc6b5ff),3,"Orbit",10),
+    Theme("Cascade",Color(0xffa3e6c8),1,"Sketch",14),
+    Theme("City Lines",Color(0xffffb3c7),14,"Pixel Art"),
+    Theme("Glacier",Color(0xffcee8ff),13,"Console",22),
+    Theme("Afterglow",Color(0xffffcf90),19,"Script",18),
+    Theme("Bloom",Color(0xffffb9d3),11,"Novel",16),
+    Theme("Autumn",Color(0xffffa16f),10,"Linen",12)
+)

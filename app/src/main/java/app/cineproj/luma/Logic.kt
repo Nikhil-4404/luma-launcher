@@ -1,0 +1,168 @@
+package app.cineproj.luma
+
+import java.text.Normalizer
+import java.util.Locale
+import kotlin.math.roundToInt
+
+data class Entry(val id: String, val title: String) {
+    val key = normalize(title)
+    val initial = key.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+}
+
+private val marks = Regex("\\p{Mn}+")
+fun normalize(text: String) = Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
+    .replace(marks, "").lowercase(Locale.ROOT)
+
+// LauncherApps returns all launchable activities for a package. An empty result
+// removes its old activities, while unmodified entries keep their normalized keys.
+fun readCatalog(previous:List<Entry>,changed:Set<String>?,lookup:(String?)->List<Entry>):List<Entry>{
+    val apps=if(changed==null)lookup(null) else buildList {
+        previous.filterTo(this) { it.id.substringBefore('/') !in changed }
+        changed.forEach { addAll(lookup(it)) }
+    }
+    return apps.distinctBy {it.id}.sortedBy {it.key}
+}
+
+fun visibleApps(apps:List<Entry>, hidden:Set<String>, aliases:Map<String,String>):List<Entry>{
+    val visible=if(hidden.isEmpty() && aliases.isEmpty()) apps else buildList {
+        for(app in apps)if(app.id !in hidden){
+            val name=aliases[app.id]
+            add(if(name.isNullOrBlank() || name==app.title)app else app.copy(title=name))
+        }
+    }
+    // The catalog is already ordered unless a rename changed the order.
+    for(i in 1 until visible.size)if(visible[i-1].key>visible[i].key)return visible.sortedBy {it.key}
+    return visible
+}
+
+fun matching(apps:List<Entry>, section:Char, query:String, pins:List<String>):List<Entry>{
+    return when(section){
+        '★' -> {
+            if(pins.isEmpty())return emptyList()
+            val wanted=LinkedHashMap<String,Entry?>(pins.size)
+            for(id in pins)wanted[id]=null
+            for(app in apps)if(wanted.containsKey(app.id))wanted[app.id]=app
+            wanted.values.filterNotNull()
+        }
+        '?' -> {
+            val q=normalize(query)
+            if(q.isEmpty())return apps
+            val first=ArrayList<Entry>()
+            val other=ArrayList<Entry>()
+            for(app in apps)when(app.key.indexOf(q)){
+                -1 -> Unit
+                0 -> first.add(app)
+                else -> other.add(app)
+            }
+            if(other.isNotEmpty())first.addAll(other)
+            first
+        }
+        else -> apps.filter { it.initial==section }
+    }
+}
+
+data class AppRow(val group:Char, val app:Entry?=null, val hint:Boolean=false) {
+    val id = "$group:" + (app?.id ?: if(hint)"hint" else "heading")
+}
+class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true) {
+    val positions=linkedMapOf<Char,Int>()
+    val favorites=matching(apps,'★',"",pins)
+    val rows=buildList {
+        fun section(group:Char,entries:List<Entry>){
+            positions[group]=size
+            add(AppRow(group))
+            if(entries.isEmpty())add(AppRow(group,hint=true))
+            entries.forEach { add(AppRow(group,it)) }
+        }
+        if(includeEmpty || favorites.isNotEmpty()) section('★',favorites)
+        val groups=apps.groupBy { it.initial }
+        for(letter in 'A'..'Z')groups[letter]?.let {section(letter,it)}
+        groups['#']?.let {section('#',it)}
+    }
+    val letters=positions.keys.toList()+'?'
+    // Drawer item zero is the scrollable space above the first section.
+    fun jump(letter:Char)=if(letter=='★')0 else positions[letter]?.plus(1) ?: 0
+    fun at(index:Int)=rows.getOrNull((index-1).coerceAtLeast(0))?.group
+}
+
+// Action 4 opened the retired shortcuts list. Panel gestures 5–7 used to be swipe-down only.
+fun validGesture(value:Int,fallback:Int)=when(value){
+    in 0..3 -> value
+    4 -> 3
+    else -> fallback
+}
+
+enum class WallpaperTarget(val label:String) {
+    HOME("Home only"), LOCK("Lock only"), BOTH("Both"), PRIVATE("Luma only")
+}
+
+// Android can represent a shared wallpaper by a Home ID and no separate lock entry.
+fun wallpaperConfirmed(target:WallpaperTarget,receipt:Int,home:Int?,lock:Int?):Boolean {
+    if(receipt<=0)return false
+    return when(target){
+        WallpaperTarget.HOME -> home==receipt
+        WallpaperTarget.LOCK -> lock==receipt
+        WallpaperTarget.BOTH -> home==receipt && lock!=null && (lock==receipt || lock<0)
+        WallpaperTarget.PRIVATE -> false
+    }
+}
+
+data class Crop(val width:Float,val height:Float,val x:Float,val y:Float)
+fun coverCrop(srcW:Int,srcH:Int,w:Int,h:Int,zoom:Int,x:Int,y:Int):Crop {
+    require(minOf(srcW,srcH,w,h)>0)
+    val factor=maxOf(w.toFloat()/srcW,h.toFloat()/srcH)*zoom.coerceIn(100,200)/100f
+    val width=srcW*factor
+    val height=srcH*factor
+    return Crop(width,height,(w-width)*x.coerceIn(0,100)/100f,(h-height)*y.coerceIn(0,100)/100f)
+}
+
+fun anchor(index:Int):Pair<Float,Float> {
+    require(index in 0..8)
+    return (index%3)*.5f to (index/3)*.5f
+}
+fun indexOfTouch(y: Float, height: Int, count: Int) =
+    ((y / height.coerceAtLeast(1)) * count).toInt().coerceIn(0, (count-1).coerceAtLeast(0))
+
+fun restoredPosition(value: Double): Float {
+    require(value.isFinite()) { "Invalid clock position" }
+    return value.coerceIn(0.0, 1.0).toFloat()
+}
+
+fun placed(fraction: Float, screen: Int, item: Int, start: Int, end: Int): Int =
+    start + ((screen-item-start-end).coerceAtLeast(0)*fraction.coerceIn(0f,1f)).roundToInt()
+
+fun moved(previous: Float, delta: Float, available: Int) =
+    if (available <= 0) previous else (previous + delta/available).coerceIn(0f,1f)
+
+fun wallpaperIndex(selected: Int, rotate: Boolean, day: Long, saved: Set<String>): Int {
+    if (!rotate) return selected
+    val ids = saved.mapNotNull { it.toIntOrNull() }.filter { it in 0..59 }.sorted()
+    val pool = ids.ifEmpty { (0..59).toList() }
+    return pool[Math.floorMod(day, pool.size.toLong()).toInt()]
+}
+
+// Durations affect release and navigation only. Touch always maps to the finger.
+fun motionMs(motion:Int,normal:Int)=when(motion){
+    0 -> 0
+    1 -> normal*7/10
+    3 -> normal*14/10
+    else -> normal
+}
+fun drawerFraction(pixels:Float,travel:Float)=(pixels/travel.coerceAtLeast(1f)).coerceIn(0f,1f)
+fun shouldOpen(distance:Float,velocity:Float):Boolean =
+    distance>42f && velocity> -550f || distance>16f && velocity>700f
+
+// Catalog 2 keeps Autumn 1 at position 55. All other catalog-1 slots retired.
+// Private photos and "show phone wallpaper" are independent of bundled images.
+const val CROPPED_HOME=-4
+const val PICKED_PHOTO=-5
+const val PHOTO_CATALOG=2
+const val AUTUMN_WALL=55
+fun compatibleWall(id:Int,catalog:Int,lock:Boolean=false):Int=when {
+    id==-2 || id==CROPPED_HOME || (lock && id==-3) || (!lock && id==-1) -> id
+    catalog==PHOTO_CATALOG && id in 0..59 -> id
+    else -> AUTUMN_WALL
+}
+fun compatibleTheme(id:Int,catalog:Int)=if(catalog==PHOTO_CATALOG && id in 0..11)id else 11
+fun compatibleStars(stars:String,catalog:Int)=stars.split('|').mapNotNull {it.toIntOrNull()}
+    .filter { it in 0..59 && (it==AUTUMN_WALL || catalog==PHOTO_CATALOG) }.distinct().joinToString("|")
