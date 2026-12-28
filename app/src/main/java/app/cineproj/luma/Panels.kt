@@ -347,7 +347,8 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     val id=entry.id
     val pinned=id in s.pinned
     var label by remember{mutableStateOf(entry.title)}
-    val original=host.entries.find {it.id==id}?.title?:entry.title
+    val installed=host.entries.find {it.id==id}
+    val original=installed?.title?:entry.title
     var customize by remember {mutableStateOf(false)}
     if(customize)SymbolDialog(entry,s){customize=false}
     Note(original+" · "+id.substringBefore('/'))
@@ -360,6 +361,10 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
         if(s.lockHidden)host.access.authenticate("Hide app in Luma",hide) else hide()
     }
     Action("Android app info"){host.start(entry,true)}
+    if(installed?.canUninstall==true)Action("Uninstall","Android will ask you to confirm removal."){
+        back()
+        host.requestUninstall(installed)
+    }
     OutlinedTextField(label,{label=it.take(60)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),visualTransformation=inputNumbers(),label={LumaText("App name")},singleLine=true,modifier=Modifier.fillMaxWidth())
     Primary("Save name"){
         val names=JSONObject(s.names())
@@ -414,8 +419,8 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.0 · Personal build")
-    Note("Tap the wallpaper for apps, then hold an app to rename, pin or hide it. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
+    Group("Luma 0.9.1 · Personal build")
+    Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")
     Group("Font licenses")

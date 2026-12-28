@@ -1,4 +1,6 @@
-# Luma 0.9.0 acceptance
+# Luma 0.9.1 acceptance
+
+- H9 Offer Uninstall for user-installed apps in the shared long-press menu. Keep Android in charge of confirmation and keep the app visible until removal. Leave built-in apps with Android app info. Preserve the settings lock on app options.
 
 - S1 Exclude app files and preferences from automatic backup and device transfer. Keep manual appearance exports independent of local privacy choices.
 - S2 Offer independent locks for Customize and hidden app management. Verify through Android when changing either switch. Never unlock on cancellation or a missing screen lock. Relock on Home or background. Leave ordinary Home and app launching available.
@@ -11,7 +13,7 @@
 - V1 Preserve the current setup on upgrade. Offer Autumn, Woodland, Graphite, Aurora, Mist and Afterglow. Support named local looks, reusable settings with existing artwork, explicit wallpaper targets and previews that leave system wallpaper alone.
 - V2 Provide Appearance, Layout and Gestures with a wallpaper preview. Edit icon rendering, shape, color, size, names, packs and individual icons. Keep settings usable with oversized or decorative Home fonts.
 - V3 Edit all 20 clocks with a movable preview, alignment, independent time and detail sizes, color, date formatting and optional weather. Keep dragging confined to editing. Allow each glass panel to be switched off.
-- V4 Preserve gesture navigation, existing offline assets and the minimal permission set, adding USE_BIOMETRIC for S2. Keep device identifiers, private media and app-specific icon choices out of portable files.
+- V4 Preserve gesture navigation, existing offline assets and the minimal permission set, adding USE_BIOMETRIC for S2 and REQUEST_DELETE_PACKAGES for H9. Keep device identifiers, private media and app-specific icon choices out of portable files.
 
 - M1 In 0.5.1 and later, show actual drawer content as the finger moves. Support a canceled swipe, pull dismissal, fast flicks, four persistent speed settings and system animation scaling. Keep search, alphabet scrubbing, favorites and Back functional.
 - P2 Deliver 11 new themes and Autumn. Offer five selectable variants per theme, optional font pairings, 59 new photographs with credits and original Autumn 1. Preserve the option to keep images private, imported images, the Autumn 1 star and the phone wallpaper option. Clear stars for retired images on upgrade or restore.

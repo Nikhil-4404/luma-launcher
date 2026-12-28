@@ -6,6 +6,20 @@ import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 class PerformanceTest {
+    @Test fun renamedFavoritesKeepTheirUninstallTargetUntilAndroidRemovesThePackage(){
+        val app=Entry("sample/Main","Example",canUninstall=true)
+        val system=Entry("system/Main","Settings")
+        val apps=listOf(app,system)
+        val pins=listOf(app.id,system.id)
+        val visible=visibleApps(apps,emptySet(),mapOf(app.id to "Games"))
+        val favorites=AppDirectory(visible,pins).favorites
+        assertEquals(app.copy(title="Games"),favorites.first())
+        assertFalse(favorites.last().canUninstall)
+        val remaining=readCatalog(apps,setOf("sample")){emptyList()}
+        assertEquals(listOf(system),AppDirectory(remaining,pins).favorites)
+        assertTrue(matching(remaining,'?',"Example",pins).isEmpty())
+    }
+
     @Test fun localSearchPrioritizesPrefixesWithoutChangingCatalogOrder(){
         val apps=listOf("A Café","Café","Café Pro","Town Cafe").map {Entry(it,it)}
         assertSame(apps,visibleApps(apps,emptySet(),emptyMap()))

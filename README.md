@@ -1,4 +1,4 @@
-# Luma 0.9.0 for Android
+# Luma 0.9.1 for Android
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
@@ -52,13 +52,15 @@ The first build downloads Gradle and the Android build tools into `.local`, runs
 
 ## Verification
 
+On Android 16, upgrading to 0.9.1 preserved the Home role and a pinned test app. Uninstall opened the Android confirmation dialog from Home favorites, the drawer and search. Cancel kept the app. Confirming removed it from the launcher. The built-in Clock kept Android app info without an Uninstall action. Two focused catalog tests passed.
+
 For 0.9.0, seven focused JVM tests covered input limits, calendar query columns and selective wallpaper cleanup. Android 10 and 16 emulators kept Luma as Home through the update. Verified the settings lock with an Android PIN, return to Home and the separate hidden list lock on Android 16. Physical sensors, an actual device transfer and OPPO firmware remain untested.
 
 The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the signed update from 0.8.0 kept the Home role. Both placement sliders moved the favorites during a drag, and the clock color survived a reboot. The [screenshots](Screenshots/v081) show these editors. Other devices, large type and landscape layouts have limited coverage. The original development workspace keeps detailed test notes in `status.md`.
 
 ## Update or install
 
-1. Copy **Luma.apk** or the signed **Luma-0.9.0.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+1. Copy **Luma.apk** or the signed **Luma-0.9.1.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
 2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
 3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
 
@@ -116,6 +118,8 @@ The bottom swipe and hold or the Recents button opens Android’s own switcher. 
 
 ## Everyday controls
 
+To remove an installed app, hold its icon in the drawer, search results or Home favorites and tap **Uninstall**. Android asks you to confirm. Cancel keeps the app and its favorites entry. To remove only the shortcut, choose **Remove from favorites**. Built-in apps keep **Android app info** for the options your phone supports.
+
 | Gesture | Result with default settings |
 | --- | --- |
 | Tap empty wallpaper | Reveal or hide the index. If pinned, open search |
@@ -126,7 +130,7 @@ The bottom swipe and hold or the Recents button opens Android’s own switcher. 
 | Double-tap empty wallpaper | Off by default. Change it in Home & gestures |
 | Swipe down in the middle of Home | Search apps |
 | Swipe down near the top | Reveal the status bar for three seconds. The top edge also handles Android notification gestures |
-| Hold an app | Pin, hide, rename or open Android app info |
+| Hold an app | Pin, hide, rename, view app info or request uninstall |
 | Tap the time | Open alarms, with a Clock app fallback |
 | Hold the time | Clock style, position, size and tap action |
 | Tap date, event or weather | Agenda or forecast |

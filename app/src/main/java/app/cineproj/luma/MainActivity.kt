@@ -7,6 +7,7 @@ import android.util.LruCache
 import android.view.HapticFeedbackConstants
 import androidx.core.graphics.drawable.toBitmap
 import android.content.*
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -289,6 +290,16 @@ open class MainActivity : ComponentActivity() {
             else launcher.startMainActivity(target,Process.myUserHandle(),null,null)
         }.onFailure{ message("App unavailable");reload() }
     }
+    fun requestUninstall(entry:Entry){
+        val pkg=ComponentName.unflattenFromString(entry.id)?.packageName ?: return
+        if(!entry.canUninstall || pkg==packageName)return
+        runCatching {
+            startActivity(Intent(Intent.ACTION_DELETE,Uri.fromParts("package",pkg,null)))
+        }.onFailure {
+            message("Check Android app info for removal options.")
+            start(entry,details=true)
+        }
+    }
     private fun changed(user:UserHandle,vararg packages:String) {
         if(user!=Process.myUserHandle() || packages.isEmpty())return
         updates.changed(packages)
@@ -306,7 +317,9 @@ open class MainActivity : ComponentActivity() {
             val component=info.componentName
             if(component.packageName==packageName)return@mapNotNull null
             val name=runCatching {info.label?.toString()?.trim()}.getOrNull()
-            Entry(component.flattenToString(),name.takeUnless {it.isNullOrBlank()} ?: component.packageName)
+            val builtIn=ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+            Entry(component.flattenToString(),name.takeUnless {it.isNullOrBlank()} ?: component.packageName,
+                canUninstall=info.applicationInfo.flags and builtIn == 0)
         }
     fun reload(){
         updates.refresh()

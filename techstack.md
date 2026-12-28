@@ -1,6 +1,6 @@
 # Luma build and storage
 
-One native Android app, `app.cineproj.luma`. Version 0.9.0, code 16. Android 10 minimum (API 29), compile and target API 36. Kotlin 2.2.21 and Compose with BOM 2025.09.01, Material 3, Activity Compose 1.11.0 and Core KTX 1.17.0. Android Gradle Plugin 8.13.2, Gradle 8.13, build tools 35.0.0, Java 21 toolchain and JVM 17 bytecode. JUnit 4.13.2 covers pure logic.
+One native Android app, `app.cineproj.luma`. Version 0.9.1, code 17. Android 10 minimum (API 29), compile and target API 36. Kotlin 2.2.21 and Compose with BOM 2025.09.01, Material 3, Activity Compose 1.11.0 and Core KTX 1.17.0. Android Gradle Plugin 8.13.2, Gradle 8.13, build tools 35.0.0, Java 21 toolchain and JVM 17 bytecode. JUnit 4.13.2 covers pure logic.
 
 ## Rebuild on this PC
 
@@ -15,6 +15,8 @@ The script runs `:app:testDebugUnitTest` and `:app:assembleRelease`, verifies th
 `environment.ps1` points to the existing JDK 21.0.11 and puts downloaded SDK components, Gradle home, emulator data and temporary paths under `.local`. Gradle also produces project-local build outputs. Project versions live in the Gradle files. Keep versions explicit and verify updates before changing them. Use `setup.ps1` for missing build tools and `setup.ps1 -Emulator` for the optional API 36 AOSP image and platform tools. The setup script checks upstream archive hashes. `tools/emulator.ps1` launches the headless test emulator on port 5580. For an alternate API 29 test, run `setup.ps1 -Android10` and `tools/emulator.ps1 -Api 29` after stopping the API 36 emulator. Each virtual device has private storage under `.local/avd`.
 
 ## Local privacy
+
+Version 0.9.1 adds REQUEST_DELETE_PACKAGES. The shared app menu sends ACTION_DELETE with the package URI of the selected launcher entry. Android handles confirmation and the existing LauncherApps callback refreshes the list after removal.
 
 The framework BiometricPrompt requests a strong biometric or device credential on Android 11 and later. On Android 10 it allows the device credential alongside the platform biometric prompt. USE_BIOMETRIC is the only permission added in 0.9.0. Each activity holds its own transient authorization. Protected panels request FLAG_SECURE. The locks control Luma screens, leaving installed apps and Android settings independent.
 

@@ -4,7 +4,7 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.roundToInt
 
-data class Entry(val id: String, val title: String) {
+data class Entry(val id: String, val title: String, val canUninstall:Boolean=false) {
     val key = normalize(title)
     val initial = key.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
 }
