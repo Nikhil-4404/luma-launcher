@@ -72,6 +72,7 @@ import kotlin.math.roundToInt
 }
 
 @Composable fun ClockTargets(host:MainActivity,active:List<Entry>,select:()->Unit){
+    val s=LocalSession.current.draft
     var filter by remember { mutableStateOf("") }
     val results=remember(active,filter){matching(active,'?',filter,emptyList())}
     Note("Choose the app Luma should open when you tap the time.")
@@ -81,8 +82,8 @@ import kotlin.math.roundToInt
         if(results.isEmpty())item { Note("No matches") }
         items(results,key={it.id}){app->
             val pick={
-                host.settings.timeTarget=app.id
-                host.settings.timeAction=3
+                s.timeTarget=app.id
+                s.timeAction=3
                 select()
             }
             AppItem(host,app,pick,pick)
@@ -90,8 +91,8 @@ import kotlin.math.roundToInt
     }
 }
 val timeNames=listOf("Alarms","Clock app","Stopwatch","Choose an app","Do nothing")
-@Composable fun ClockActions(host:MainActivity,go:(Page)->Unit){
-    val s=host.settings
+@Composable fun ClockActions(host:MainActivity,go:(Page)->Unit,back:()->Unit){
+    val s=LocalSession.current.draft
     val custom=host.entries.find { it.id==s.timeTarget && it.packageName !in s.blocked.hiddenPackages() }?.title
     Note("Tap the time on Home to use this shortcut.")
     timeNames.forEachIndexed { i,label->
@@ -102,7 +103,7 @@ val timeNames=listOf("Alarms","Clock app","Stopwatch","Choose an app","Do nothin
             else->""
         }
         Action((if(i==s.timeAction)"✓  " else "")+label,help){
-            if(i==3)go(Page.TIME_PICKER) else {s.timeAction=i;go(Page.CLOCK)}
+            if(i==3)go(Page.TIME_PICKER) else {s.timeAction=i;back()}
         }
     }
 }

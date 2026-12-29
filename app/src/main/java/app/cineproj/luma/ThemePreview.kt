@@ -124,10 +124,17 @@ internal fun readCredits(context:android.content.Context):List<Credit?> {
     DestinationPicker(target,!s.syncAndroidHome,!busy){target=it}
     if(target==WallpaperTarget.LOCK)Note("Only the image changes. Home keeps its theme and fonts.")
     else Toggle("Use "+theme.pack+" fonts",paired){paired=it}
-    Button(onClick={host.wallpaperSync.applyArtwork(wall,target,theme=index,paired=paired,done=done)},
+    Button(onClick={
+        val old=s.localLook().toString()
+        val destination=target
+        host.wallpaperSync.applyArtwork(wall,destination,theme=index,paired=paired){
+            if(destination!=WallpaperTarget.LOCK)s.previousLook=old
+            done()
+        }
+    },
         enabled=!busy,colors=ButtonDefaults.buttonColors(containerColor=theme.accent,contentColor=ink),
         modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
         LumaText(if(busy)"Applying…" else target.applyLabel(),maxLines=1,fit=true)
     }
-    Action("Use accent only","Keep your wallpaper, fonts and clock"){s.theme=index;s.accentColor=0;s.followColors=false;done()}
+    Action("Use accent only","Keep your wallpaper, fonts and clock"){s.rememberPrevious();s.theme=index;s.accentColor=0;s.followColors=false;done()}
 }

@@ -1,10 +1,11 @@
-# Luma 0.8 interface
+# Luma 0.9 interface
 
 [Customize screen](Screenshots/v080/Customize.png) · [Favorites editor](Screenshots/v081/right-end.png) · [Color picker](Screenshots/v081/shade-moving.png)
 
 The original local mockups are in `Designs/v0.8.0/index.html`.
 
-- Customize is a full-screen editor with a live Home preview and Appearance, Layout and Gestures. The main editor, clock, icon, Home looks and colors screens use a readable Google Sans interface even when Home uses display type. Other panels inherit the selected font. Apply in an editor commits its controls. Back drops unsaved changes in that editor.
+- Customize uses Appearance, Layout and Gestures with one draft. The main editors use Google Sans even with decorative display fonts. Expand Home to move the clock and favorites and check for overlaps. Apply saves the combined draft. Back returns to the previous editor and closing a changed draft offers Apply, Discard or Keep editing. Android wallpaper destinations, app management and privacy have separate controls.
+- Drawer & alphabet uses Apps, Alphabet and Buttons tabs. Favorites offers text-only, icon-only and labeled layouts with a dock and optional group filter. The lock and Home photo editors share pinch, pan and effect controls. Saved look menus allow duplication and confirmed replacement.
 - Home looks offers Autumn, Woodland, Graphite, Aurora, Mist and Afterglow. The looks combine styles using existing artwork slots 55, 5, 36, 0, 8 and 45. They keep the user's favorites if present. A preset can suggest visible apps if there are no pins. Save as new look adds a named local snapshot. Saved looks can be renamed and deleted.
 - App icons supports Original, Tonal, Outline and Pixel, five shapes, icon and label sizing, spacing, linked Home sizing, individual symbols, compatible installed packs and optional glass behind favorites. Unmapped apps in the built-in stylized sets use initials. The app list and active favorites resolve the same component overrides.
 - Clock offers Style, Position and Details. Drag the preview or use the nine anchors and two sliders. Tap expand for full-screen placement. Contrast, color, shadow, time and date sizes, date alignment, format, weather, shortcut and glass are independent choices. Weather previews may use a sample temperature. Live weather requires a saved city.
@@ -22,7 +23,7 @@ The original local mockups are in `Designs/v0.8.0/index.html`.
 - Swiping up reveals apps without a fixed toolbar. The default empty opening area takes 34% of available height. It is the first scrollable item, so apps move toward the top as the owner scrolls. The drawer tint uses the transparency slider. Search has its own higher contrast surface. Hold the floating search button for settings.
 - The alphabet magnifies the touched initial beside the finger. Jumps account for the opening space. The star appears when favorites exist. A hold on an app opens options.
 - Home gestures offer Apps, Search, Customize and Off. Android owns Recents. Double tap defaults to Off.
-- The drawer has a gear above Search, mirrored with the alphabet. Home & gestures has a Home gear toggle and one shared menu design for swipe up, swipe down, double tap and hold. A hint explains how to reach the Android panels from the top edge.
+- The drawer has a gear above Search, mirrored with the alphabet. Drawer & alphabet → Buttons controls the Home gear. Gestures includes swipe up, swipe down, double tap and hold. A hint explains how to reach the Android panels from the top edge.
 - Wallpapers shows Sync Android Home, the match status and Match Home now for an unlinked local selection. Theme previews and image actions identify shared wallpaper changes. Dimming stays in Luma. Sync can be disabled for local artwork.
 - Lock screen offers a photo picker, Use Home art for Luma images, thumbnails, crop, zoom and dimming. The selected destination applies to Done and the full-width action. The preview time stays out of the image. Home only, Lock only and Both are also available in Wallpapers and Themes.
 - At a glance controls date, upcoming calendar event and optional city forecast. Calendar and weather require no changes for core navigation.

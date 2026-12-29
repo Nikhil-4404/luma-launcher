@@ -29,6 +29,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
 import androidx.activity.compose.BackHandler
+import org.json.JSONObject
 
 @Composable fun LookLibrary(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit){
     val s=host.settings
@@ -37,29 +38,48 @@ import androidx.activity.compose.BackHandler
     var chosen by remember {mutableStateOf<String?>(null)}
     var editName by remember {mutableStateOf<String?>(null)}
     var deleting by remember {mutableStateOf<String?>(null)}
+    var duplicate by remember {mutableStateOf<String?>(null)}
+    var updating by remember {mutableStateOf<String?>(null)}
+    val previous=remember(s.previousLook){runCatching{JSONObject(s.previousLook)}.getOrNull()}
     val sync=host.wallpaperSync
     val name=chosen
     if(name!=null){
         val index=name.removePrefix("built:").toIntOrNull()?.takeIf {name.startsWith("built:") && it in homeLooks.indices}
-        val title=if(index==null)name.removePrefix("own:") else homeLooks[index].title
+        val undo=name=="previous"
+        val title=when {undo->"Previous appearance";index!=null->homeLooks[index].title;else->name.removePrefix("own:")}
         val draft=remember(name,active){Settings(host,s).apply{
-            if(index!=null)selectLook(index,active) else loadLocalLook(saved.getJSONObject(title))
+            if(index!=null)selectLook(index,active)
+            else loadLocalLook(if(undo)checkNotNull(previous) else saved.getJSONObject(title))
         }}
-        var target by remember(name){mutableStateOf(if(s.syncAndroidHome)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
-        var keep by remember(name){mutableStateOf(draft.wall==-1)}
-        val canChange=draft.wall!=-1
-        val preview=remember(keep,draft){if(!keep)draft else Settings(host,draft).apply{
-            wall=s.wall;rotate=s.rotate;dim=s.dim
+        val customIcons=s.iconPack.isNotEmpty() || s.overrides.isNotEmpty()
+        var keepIcons by remember(name){mutableStateOf(index!=null && customIcons)}
+        var target by remember(name){mutableStateOf(if(!undo && s.syncAndroidHome)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
+        val canChange=draft.today()!=-1
+        var keep by remember(name){mutableStateOf(!canChange)}
+        val preview=remember(keep,keepIcons,draft){Settings(host,draft).apply{
+            if(keep){
+                wall=s.wall;rotate=s.rotate;dim=s.dim;saves=s.saves;rotationHours=s.rotationHours
+            }
+            if(keepIcons){
+                iconPack=s.iconPack;iconChoices=s.iconChoices;iconMode=s.iconMode;icons=s.icons
+                iconShape=s.iconShape;iconColor=s.iconColor;flatIcons=s.flatIcons
+            }
         }}
         val busy=sync.busy
         fun finish(){
             if(busy)return
-            if(keep){s.applyLook(draft,true);go(Page.HOME)}
-            else sync.applyArtwork(draft.wall,target){
-                if(target!=WallpaperTarget.LOCK)s.applyLook(draft,false)
+            val old=s.localLook().toString()
+            fun apply(){
+                s.previousLook=old
+                s.applyLook(preview,keep)
                 go(Page.HOME)
             }
+            if(keep)apply()
+            else sync.applyArtwork(preview.today(),target){
+                if(target==WallpaperTarget.LOCK)go(Page.HOME) else apply()
+            }
         }
+
         BackHandler {if(!busy)chosen=null}
         StudioTop(title,{chosen=null},null,enabled=!busy)
         BoxWithConstraints(Modifier.fillMaxSize()){
@@ -72,7 +92,9 @@ import androidx.activity.compose.BackHandler
                 val lock=!keep && target==WallpaperTarget.LOCK
                 if(lock)Note("Only the wallpaper changes. Android controls the lock screen clock.")
                 else{
+                    Toggle("Keep my icons",keepIcons){keepIcons=it}
                     if(!canChange)Note("This look uses your current wallpaper.")
+                    if(!keep && preview.rotate)Note("Applies today’s image and keeps this look’s rotation schedule on Home.")
                     if(draft.showWeather && s.city.isBlank())Note("Sample temperature. Choose a city in At a glance to enable weather.")
                     if(index!=null && draft.homePins && s.pinned.isEmpty() && draft.pinned.isNotEmpty())
                         Note("Suggested favorites are shown. Change them under Layout → Favorites.")
@@ -84,7 +106,7 @@ import androidx.activity.compose.BackHandler
                         else->"Apply look to Home"
                     })
                 }
-                if(!keep && draft.wall>=0)PhotoCredit(host,draft.wall)
+                if(!keep && preview.today()>=0)PhotoCredit(host,preview.today())
                 Spacer(Modifier.height(14.dp))
             }
         }
@@ -92,17 +114,36 @@ import androidx.activity.compose.BackHandler
     }
     StudioTop("Home looks",back,null)
     LazyColumn(Modifier.fillMaxSize().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
+        if(previous!=null)item{
+            Action("Restore previous appearance","Preview before restoring"){chosen="previous"}
+        }
         if(names.isNotEmpty()){
             item{SectionTitle("Saved looks")}
             items(names,key={"own:$it"}){item->
-                Row(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(22.dp)).padding(horizontal=8.dp),
-                    verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.weight(1f)){Action(item){chosen="own:$item"}}
-                    IconButton(onClick={editName=item}){Icon(Icons.Default.Edit,"Rename $item")}
-                    IconButton(onClick={deleting=item}){Icon(Icons.Default.Delete,"Delete $item")}
+                var menu by remember {mutableStateOf(false)}
+                val sample=remember(saved,item,s.photoVersion,s.cropVersion){
+                    Settings(host,s).apply {loadLocalLook(saved.getJSONObject(item))}
+                }
+                Row(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(21.dp))
+                    .clickable {chosen="own:$item"}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+                    LookPreview(host,sample,active,Modifier.width(62.dp).height(122.dp),compact=false,expand=false)
+                    Column(Modifier.weight(1f).padding(horizontal=14.dp)){
+                        sText(item,size=18,bold=true)
+                        sText(clockNames[sample.style]+" · "+sample.fonts().packName,size=13,color=muted)
+                    }
+                    Box{
+                        IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,"Options for $item")}
+                        DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                            DropdownMenuItem(text={Text("Update from Home")},onClick={menu=false;updating=item})
+                            DropdownMenuItem(text={Text("Duplicate")},onClick={menu=false;duplicate=item})
+                            DropdownMenuItem(text={Text("Rename")},onClick={menu=false;editName=item})
+                            DropdownMenuItem(text={Text("Delete")},onClick={menu=false;deleting=item})
+                        }
+                    }
                 }
             }
         }
+
         item{SectionTitle("Included styles")}
         items(3){row->
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -121,6 +162,18 @@ import androidx.activity.compose.BackHandler
             }
         }
         item{Spacer(Modifier.height(20.dp))}
+    }
+    duplicate?.let {source->
+        LookName(s,"",copy=true){newName->
+            if(newName!=null)s.savedLooks=s.looksJson().put(newName,saved.getJSONObject(source)).toString()
+            duplicate=null
+        }
+    }
+    updating?.let {item->
+        AlertDialog(onDismissRequest={updating=null},title={Text("Update $item?")},
+            text={Text("Replace the saved look with your current Home appearance and favorites.")},
+            confirmButton={TextButton(onClick={s.rememberLook(item);updating=null}){Text("Update")}},
+            dismissButton={TextButton(onClick={updating=null}){Text("Cancel")}})
     }
     editName?.let{old->
         LookName(s,old){updated->

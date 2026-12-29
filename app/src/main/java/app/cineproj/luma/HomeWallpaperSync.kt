@@ -81,8 +81,9 @@ class HomeWallpaperSync(private val app:LumaApplication){
         scope.launch {
             gate.withLock {
                 if(ticket!=revision)return@withLock
+                val copy=lockCopy(id,target,crop!=null,s.lockArt)
                 val result=withContext(Dispatchers.IO){
-                    runCatching { write(id,target,expected,crop) }.getOrNull()
+                    runCatching { write(id,target,expected,crop,copy) }.getOrNull()
                 }
                 if(ticket!=revision)return@withLock
                 busy=false
@@ -92,26 +93,15 @@ class HomeWallpaperSync(private val app:LumaApplication){
                     return@withLock
                 }
                 val (selected,receipt)=result
-                if(id==PICKED_PHOTO){
-                    if(selected==-3)s.lockPhotoVersion++ else s.photoVersion++
+                if(id==PICKED_PHOTO && target!=WallpaperTarget.LOCK)s.photoVersion++
+                if(copy!=null){
+                    s.lockPhotoVersion++
+                    s.lockArt=-3
                 }
                 if(crop!=null && selected==CROPPED_HOME && target!=WallpaperTarget.LOCK)s.cropVersion++
                 if(target==WallpaperTarget.LOCK || target==WallpaperTarget.BOTH){
-                    if(crop==null){
-                        s.lockArt=selected
-                        s.resetLockCrop()
-                    }else{
-                        if(id==PENDING_LOCK)s.lockPhotoVersion++
-                        s.lockArt=checkNotNull(lockSourceAfterCrop(id,target))
-                        // Both replaced the source when editing the existing Home crop.
-                        if(id==CROPPED_HOME && target==WallpaperTarget.BOTH)s.resetLockCrop()
-                        else {
-                            s.lockX=crop.frame.x
-                            s.lockY=crop.frame.y
-                            s.lockZoom=crop.frame.zoom
-                            s.lockDim=crop.frame.dim
-                        }
-                    }
+                    s.lockArt=checkNotNull(lockSourceAfterCrop(id,target))
+                    s.lockFrame=crop?.frame ?: Framing()
                 }
                 if(target!=WallpaperTarget.LOCK){
                     if(done!=null){
@@ -144,12 +134,14 @@ class HomeWallpaperSync(private val app:LumaApplication){
         }
     }
 
-    private suspend fun write(id:Int,target:WallpaperTarget,expected:Int?,crop:WallpaperCrop?):Pair<Int,Int>{
+    private suspend fun write(id:Int,target:WallpaperTarget,expected:Int?,crop:WallpaperCrop?,copy:Int?):Pair<Int,Int>{
         val temp=if(crop!=null)File(app.cacheDir,"wallpaper-crop.jpg") else null
-        val pending=if(id==PENDING_LOCK && lockSourceAfterCrop(id,target)!=null)
-            File(app.filesDir,"lock-pending.jpg") else null
+        val pending=if(copy!=null)File(app.filesDir,"lock-pending.jpg") else null
         try{
-            if(pending!=null)requireNotNull(crop).saveSource(pending)
+            if(pending!=null){
+                if(copy==PENDING_LOCK)requireNotNull(crop).saveSource(pending)
+                else app.openWallpaper(checkNotNull(copy)).use {input->pending.outputStream().use {input.copyTo(it)}}
+            }
             if(temp!=null)requireNotNull(crop).render(temp)
             var receipt=0
             if(target!=WallpaperTarget.PRIVATE){
@@ -166,19 +158,14 @@ class HomeWallpaperSync(private val app:LumaApplication){
                 check(receipt>0)
                 check(confirm(target,receipt))
             }
-            val selected=when{
-                temp!=null && target!=WallpaperTarget.LOCK -> {
-                    check(temp.renameTo(File(app.filesDir,"home-crop.jpg")))
-                    CROPPED_HOME
-                }
-                id==PICKED_PHOTO -> {
-                    val lockOnly=target==WallpaperTarget.LOCK
-                    val output=File(app.filesDir,if(lockOnly)"lock.jpg" else "photo.jpg")
-                    check(File(app.cacheDir,"picked.jpg").renameTo(output))
-                    if(lockOnly)-3 else -2
-                }
-                else -> id
-            }
+            val original=if(id==PICKED_PHOTO && target!=WallpaperTarget.LOCK){
+                check(File(app.cacheDir,"picked.jpg").renameTo(File(app.filesDir,"photo.jpg")))
+                -2
+            }else id
+            val selected=if(temp!=null && target!=WallpaperTarget.LOCK){
+                check(temp.renameTo(File(app.filesDir,"home-crop.jpg")))
+                CROPPED_HOME
+            }else original
             if(pending!=null)check(pending.renameTo(File(app.filesDir,"lock.jpg")))
             return selected to receipt
         }finally{

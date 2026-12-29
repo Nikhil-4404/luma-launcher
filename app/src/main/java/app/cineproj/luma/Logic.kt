@@ -4,9 +4,10 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.roundToInt
 
-data class Entry(val id: String, val title: String, val canUninstall:Boolean=false) {
+data class Entry(val id: String, val title: String, val canUninstall:Boolean=false, val originalTitle:String=title) {
     val packageName get()=id.substringBefore('/')
     val key = normalize(title)
+    val originalKey=if(originalTitle==title)null else normalize(originalTitle)
     val initial = key.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
 }
 
@@ -57,10 +58,13 @@ fun matching(apps:List<Entry>, section:Char, query:String, pins:List<String>):Li
             if(q.isEmpty())return apps
             val first=ArrayList<Entry>()
             val other=ArrayList<Entry>()
-            for(app in apps)when(app.key.indexOf(q)){
-                -1 -> Unit
-                0 -> first.add(app)
-                else -> other.add(app)
+            for(app in apps){
+                val shown=app.key.indexOf(q)
+                val original=app.originalKey?.indexOf(q) ?: -1
+                when {
+                    shown==0 || original==0 -> first.add(app)
+                    shown>0 || original>0 -> other.add(app)
+                }
             }
             if(other.isNotEmpty())first.addAll(other)
             first
@@ -69,10 +73,11 @@ fun matching(apps:List<Entry>, section:Char, query:String, pins:List<String>):Li
     }
 }
 
-data class AppRow(val group:Char, val app:Entry?=null, val hint:Boolean=false) {
-    val id = "$group:" + (app?.id ?: if(hint)"hint" else "heading")
+const val DRAWER_COLUMNS=4
+data class AppRow(val group:Char, val app:Entry?=null, val hint:Boolean=false, val tiles:List<Entry>?=null) {
+    val id = "$group:" + (app?.id ?: tiles?.first()?.id ?: if(hint)"hint" else "heading")
 }
-class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true) {
+class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true,grid:Boolean=false) {
     val positions=linkedMapOf<Char,Int>()
     val favorites=matching(apps,'★',"",pins)
     val rows=buildList {
@@ -80,7 +85,8 @@ class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true)
             positions[group]=size
             add(AppRow(group))
             if(entries.isEmpty())add(AppRow(group,hint=true))
-            entries.forEach { add(AppRow(group,it)) }
+            else if(grid)entries.chunked(DRAWER_COLUMNS).forEach {add(AppRow(group,tiles=it))}
+            else entries.forEach { add(AppRow(group,it)) }
         }
         if(includeEmpty || favorites.isNotEmpty()) section('★',favorites)
         val groups=apps.groupBy { it.initial }
@@ -142,6 +148,10 @@ fun placed(fraction: Float, screen: Int, item: Int, start: Int, end: Int): Int =
 fun moved(previous: Float, delta: Float, available: Int) =
     if (available <= 0) previous else (previous + delta/available).coerceIn(0f,1f)
 
+val rotationIntervals=listOf(1,3,6,12,24,168)
+fun rotationSlot(now:java.time.LocalDateTime,hours:Int):Long =
+    Math.floorDiv(now.toLocalDate().toEpochDay()*24L+now.hour, if(hours in rotationIntervals)hours.toLong() else 24L)
+
 fun wallpaperIndex(selected: Int, rotate: Boolean, day: Long, saved: Set<String>): Int {
     if (!rotate) return selected
     val ids = saved.mapNotNull { it.toIntOrNull() }.filter { it in 0..59 }.sorted()
@@ -159,6 +169,10 @@ fun motionMs(motion:Int,normal:Int)=when(motion){
 fun drawerFraction(pixels:Float,travel:Float)=(pixels/travel.coerceAtLeast(1f)).coerceIn(0f,1f)
 fun shouldOpen(distance:Float,velocity:Float):Boolean =
     distance>42f && velocity> -550f || distance>16f && velocity>700f
+
+// A short flick dismisses at the top. Reversing just before release keeps the list open.
+fun shouldCloseDrawer(distance:Float,velocity:Float):Boolean =
+    distance>=78f && velocity> -550f || distance>20f && velocity>470f
 
 // Catalog 2 keeps Autumn 1 at position 55. All other catalog-1 slots retired.
 // Private photos and "show phone wallpaper" are independent of bundled images.

@@ -32,13 +32,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable fun IconStudio(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit){
-    val s=remember(host){Settings(host,host.settings)}
+    val s=LocalSession.current.draft
     var picker by remember {mutableStateOf(false)}
     var packsOpen by remember {mutableStateOf(false)}
     var individual by remember {mutableStateOf<Entry?>(null)}
     val samples=remember(active,s.pins){(matching(active,'★',"",s.pinned)+active).distinctBy{it.id}.take(8)}
     val preview=if(s.iconMode==0 || s.iconPack.isNotBlank() || s.overrides.isNotEmpty())samples.ifEmpty{sampleEntries} else sampleEntries
-    EditorFrame("App icons",back,{host.settings.applyFrom(s,iconKeys);go(Page.HOME)},{area->
+    EditorFrame("App icons",back,{go(Page.HOME)},{area->
         BoxWithConstraints(area.clip(RoundedCornerShape(25.dp))){
             PreviewArt(host,s,38)
             val cellWidth=maxWidth/4-4.dp

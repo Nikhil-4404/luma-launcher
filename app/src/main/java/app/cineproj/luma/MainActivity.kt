@@ -194,9 +194,12 @@ open class MainActivity : ComponentActivity() {
             }.onFailure{message("Choose a still image up to 32 MB and 120 MP.")}
         }
     }
+    private var pendingStyle:String?=null
     private val writeStyle=registerForActivityResult(CreateDocument("application/json")){uri ->
+        val content=pendingStyle
+        pendingStyle=null
         if(uri!=null) lifecycleScope.launch {
-            val content=settings.export()
+            if(content==null){message("Preview expired. Please save again.");return@launch}
             val ok=withContext(Dispatchers.IO){ runCatching {
                 checkNotNull(contentResolver.openOutputStream(uri,"wt")).bufferedWriter().use {it.write(content)}
             }.isSuccess }
@@ -217,7 +220,10 @@ open class MainActivity : ComponentActivity() {
             }.onFailure { message("Choose a valid Luma appearance file") }
         }
     }
-    fun backup()=writeStyle.launch("Luma-style.json")
+    fun backup(style:Settings){
+        pendingStyle=style.export()
+        writeStyle.launch("Luma-style.json")
+    }
     fun restore()=readStyle.launch(arrayOf("application/json","text/plain"))
     fun importImage()=chooseImage.launch(arrayOf("image/*"))
     fun calendar(enable:Boolean){

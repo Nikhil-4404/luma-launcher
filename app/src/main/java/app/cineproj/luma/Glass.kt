@@ -34,7 +34,8 @@ import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-fun Settings.today()=wallpaperIndex(wall,rotate,LocalDate.now().toEpochDay(),favorites)
+fun Settings.today(now:LocalDateTime=LocalDateTime.now())=
+    wallpaperIndex(wall,rotate,rotationSlot(now,rotationHours),favorites)
 @Composable private fun previewImage(host:MainActivity,id:Int):ImageBitmap? {
     if(id==-1)return null
     if(id>=0)return host.thumbnails.image(id)
@@ -90,12 +91,13 @@ fun Settings.today()=wallpaperIndex(wall,rotate,LocalDate.now().toEpochDay(),fav
         drawRect(Color.Black.copy(alpha=s.dim/100f))
     }
 }
-@Composable fun Glass(host:MainActivity,s:Settings,modifier:Modifier,preview:Boolean=false){
-    val shape=RoundedCornerShape(30.dp)
-    val alpha=s.glassAlpha/100f
-    Box(modifier.clip(shape).border(1.dp,Color.White.copy(.32f),shape)){
+@Composable fun Glass(host:MainActivity,s:Settings,modifier:Modifier,preview:Boolean=false,
+                      shape:Shape=RoundedCornerShape(30.dp),opacity:Int=-1){
+    if(opacity==0)return
+    val alpha=(if(opacity<0)s.glassAlpha else opacity)/100f
+    Box(modifier.clip(shape).border(1.dp,Color.White.copy(if(opacity<0).32f else alpha*.6f),shape)){
         if(!preview)Frost(host,s,s.glassBlur,Modifier.matchParentSize())
         Box(Modifier.matchParentSize().background(Brush.linearGradient(
-            listOf(Color.White.copy(alpha),Color.White.copy(alpha*.46f),Color.Black.copy(.075f)))))
+            listOf(Color.White.copy(alpha),Color.White.copy(alpha*.46f),Color.Black.copy(if(opacity<0).075f else alpha*.34f)))))
     }
 }

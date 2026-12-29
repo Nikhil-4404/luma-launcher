@@ -53,6 +53,7 @@ fun Settings.selectLook(index:Int,active:List<Entry>){
     homePins=index!=0;pinLayout=if(index==2)1 else 0;pinLabels=index==2
     pinX=if(index==2)6 else 50;pinY=if(index==2)88 else 92;pinSize=spec.iconSize
     dockGap=when(index){4->32;3->28;else->20}
+    pinText=false;dockShape=0;dockOpacity=-1
     clockGlass=index==5;dockGlass=index==5;glassAlpha=22;glassBlur=20
     if(homePins && pinned.isEmpty())pins=suggestedApps(active).joinToString("|"){it.id}
 }
@@ -63,15 +64,17 @@ fun suggestedApps(apps:List<Entry>):List<Entry>{
 }
 
 fun Settings.looksJson()=runCatching {JSONObject(savedLooks)}.getOrElse {JSONObject()}
-fun Settings.rememberLook(name:String){
-    val item=JSONObject(export(localLook=true)).put("iconChoices",iconChoices).put("iconPack",iconPack)
-        .put("pins",pins).put("imageVersion",if(wall==-2)photoVersion else cropVersion)
-    savedLooks=looksJson().put(name,item).toString()
+fun Settings.localLook()=JSONObject(export(localLook=true)).put("iconChoices",iconChoices).put("iconPack",iconPack)
+    .put("pins",pins).put("pinGroups",pinGroups).put("imageVersion",if(wall==-2)photoVersion else cropVersion)
+fun Settings.rememberPrevious(){previousLook=localLook().toString()}
+fun Settings.rememberLook(name:String,source:Settings=this){
+    savedLooks=looksJson().put(name,source.localLook()).toString()
 }
 fun Settings.loadLocalLook(item:JSONObject){
     val image=item.optInt("wall",-1)
     readAppearance(item)
     pins=item.optString("pins")
+    pinGroups=item.optString("pinGroups","{}")
     iconChoices=item.optString("iconChoices","{}")
     iconPack=item.optString("iconPack")
     if(image==-2 || image==CROPPED_HOME){

@@ -31,23 +31,21 @@ import kotlin.math.*
 import androidx.activity.compose.BackHandler
 import org.json.JSONObject
 
-@Composable fun StudioHub(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit,find:()->Unit){
+@Composable fun StudioHub(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit,find:()->Unit,
+                          restore:()->Unit,weather:Forecast?,failed:Boolean){
     val real=host.settings
-    val s=remember(host){Settings(host,real)}
-    var tab by remember {mutableIntStateOf(0)}
+    val session=LocalSession.current
+    val s=session.draft
+    val tab=session.hubTab
+    val open=go
     var save by remember {mutableStateOf(false)}
-    var layout by remember {mutableStateOf("")}
-    val keys=setOf("swipeUp","swipeDown","hold","doubleTap","motion","haptics","textSize","rowHeight",
-        "drawerStart","drawerTransparency","drawerBlur","hideRail","left","railSize","railHeight","railMarker",
-        "railOffset","railZoom","gearSize","gearAlpha","drawerTools","homeGear")
-    fun commit(){real.applyFrom(s,keys)}
-    fun open(page:Page){commit();go(page)}
-    StudioTop("Customize",back,{commit();go(Page.HOME)},close=true)
+    StudioTop("Customize",back,{go(Page.HOME)},close=true)
+
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=18.dp)){
         val preview=(maxHeight*.315f).coerceIn(158.dp,253.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=28.dp)){
-            LookPreview(host,s,active,Modifier.fillMaxWidth().height(preview))
-            StudioTabs(listOf("Appearance","Layout","Gestures"),tab){tab=it}
+            LookPreview(host,s,active,Modifier.fillMaxWidth().height(preview),weather=weather,failed=failed)
+            StudioTabs(listOf("Appearance","Layout","Gestures"),tab){session.hubTab=it}
             when(tab){
                 0->PanelGroup{
                     StudioRow("star","Home looks",homeLooks.getOrNull(s.look)?.title?:"6 styles",false){open(Page.STYLES)}
@@ -67,16 +65,21 @@ import org.json.JSONObject
                 }
                 1->PanelGroup{
                     StudioRow("grid","Favorites",if(s.homePins)listOf("Horizontal","Vertical","Grid")[s.pinLayout] else "Hidden",false){open(Page.PINS)}
-                    StudioRow("type","App names","${s.textSize} sp"){layout="App names"}
-                    StudioRow("label","Alphabet",if(s.hideRail)"Auto-hide" else "Visible"){layout="Alphabet"}
-                    StudioRow("move","Drawer height","${s.drawerStart}%"){layout="Drawer height"}
-                    StudioRow("color","Transparency","${s.drawerTransparency}%"){layout="Transparency"}
-                    StudioRow("search","Floating controls"){layout="Floating controls"}
+                    StudioRow("label","Drawer & alphabet",if(s.drawerGrid)"Grid" else "List"){open(Page.DRAWER)}
+                    StudioRow("grid","App icons & labels"){open(Page.ART)}
+                    StudioRow("move","Clock position"){session.clockTab=1;open(Page.CLOCK)}
+
                 }
                 else->{
                     SectionTitle("Animation speed")
                     Options(listOf("Off","Fast","Normal","Gentle"),s.motion){s.motion=it}
                     GestureControls(s)
+                    Group("Status bar")
+                    Toggle("Auto-hide on Home",s.hideStatus){s.hideStatus=it}
+                    if(s.hideStatus){
+                        Toggle("Use Android’s temporary bar",s.systemReveal){s.systemReveal=it}
+                        Note(if(s.systemReveal)"Android controls the tint and timeout." else "Swipe down near the top for a three-second reveal.")
+                    }
                 }
             }
             OutlinedButton(onClick={save=true},modifier=Modifier.fillMaxWidth().padding(top=17.dp).heightIn(min=48.dp)){
@@ -85,69 +88,37 @@ import org.json.JSONObject
             }
             Spacer(Modifier.height(15.dp))
             PanelGroup{
-                StudioRow("star","Saved looks",s.looksJson().length().toString(),false){open(Page.STYLES)}
+                StudioRow("star","Saved looks",real.looksJson().length().toString(),false){open(Page.STYLES)}
                 StudioRow("wall","Themes","12 collections"){open(Page.LOOKS)}
                 StudioRow("clock","Lock screen","Wallpaper"){open(Page.LOCK)}
                 StudioRow("sun","At a glance","Weather"){open(Page.DETAILS)}
-                StudioRow("move","Home & gestures"){open(Page.LETTERS)}
+                StudioRow("label","Drawer & alphabet",if(s.drawerGrid)"Grid" else "List"){open(Page.DRAWER)}
             }
             SectionTitle("Apps")
             PanelGroup{
-                StudioRow("search","Search all apps",divider=false){commit();find()}
+                StudioRow("search","Search all apps",divider=false){session.finish(find)}
                 StudioRow("grid","Favorites"){open(Page.PINS)}
                 StudioRow("label","Hidden apps"){open(Page.HIDDEN)}
             }
             SectionTitle("Luma")
             Action(if(host.defaultHome)"Change default Home" else "Set as default Home"){host.setHome()}
-            Action("Save appearance","Export without photos or app data"){commit();host.backup()}
-            Action("Restore appearance","Replace style settings from a file"){host.restore();go(Page.HOME)}
+            Action("Save appearance","Export without photos or app data"){host.backup(s)}
+            Action("Restore appearance","Replace style settings from a file"){session.finish(restore)}
             Action("Privacy & security","App locks, calendar and saved photos"){open(Page.PRIVACY)}
             Action("About & privacy","Help, data use and font credits"){open(Page.ABOUT)}
         }
     }
     if(save)LookName(real,""){name->
-        if(name!=null){commit();real.rememberLook(name);host.message("Saved $name")}
+        if(name!=null){real.rememberLook(name,s);host.message("Saved $name")}
         save=false
     }
-    if(layout.isNotBlank())AlertDialog(onDismissRequest={layout=""},title={Text(layout)},text={
-        Column(Modifier.verticalScroll(rememberScrollState())){
-            when(layout){
-                "App names"->{
-                    Scale("Text size",s.textSize,14..26," sp"){s.textSize=it}
-                    Scale("Row height",s.rowHeight,48..78," dp"){s.rowHeight=it}
-                    Action("App icons and labels"){open(Page.ART)}
-                }
-                "Alphabet"->{
-                    Toggle("Auto-hide",s.hideRail){s.hideRail=it}
-                    Toggle("Show on the left",s.left){s.left=it}
-                    Scale("Letter size",s.railSize,10..20," dp"){s.railSize=it}
-                    Scale("Spacing",s.railHeight,12..27," dp"){s.railHeight=it}
-                    Scale("Vertical position",s.railOffset,0..100,"%"){s.railOffset=it}
-                    Scale("Magnification",s.railZoom,100..165,"%"){s.railZoom=it}
-                    Options(listOf("Circle","Dot","Color"),s.railMarker){s.railMarker=it}
-                }
-                "Drawer height"->Scale("Opening position",s.drawerStart,0..60,"%"){s.drawerStart=it}
-                "Transparency"->{
-                    Scale("Transparency",s.drawerTransparency,0..100,"%"){s.drawerTransparency=it}
-                    if(android.os.Build.VERSION.SDK_INT>=31 && s.wall!=-1)
-                        Scale("Drawer blur",s.drawerBlur,0..32," dp"){s.drawerBlur=it}
-                }
-                else->{
-                    Toggle("Settings gear on Home",s.homeGear){s.homeGear=it}
-                    Scale("Button size",s.gearSize,39..64," dp"){s.gearSize=it}
-                    Scale("Background opacity",s.gearAlpha,0..100,"%"){s.gearAlpha=it}
-                    Options(listOf("Stack","Row","Center"),s.drawerTools){s.drawerTools=it}
-                }
-            }
-        }
-    },confirmButton={TextButton(onClick={layout=""}){Text("Done")}})
 }
 
-@Composable fun LookName(s:Settings,old:String,finish:(String?)->Unit){
+@Composable fun LookName(s:Settings,old:String,copy:Boolean=false,finish:(String?)->Unit){
     var value by remember{mutableStateOf(old)}
     val name=value.trim()
     val exists=s.looksJson().has(name) && name!=old
-    AlertDialog(onDismissRequest={finish(null)},title={Text(if(old.isEmpty())"Save as new look" else "Rename look")},
+    AlertDialog(onDismissRequest={finish(null)},title={Text(if(copy)"Duplicate look" else if(old.isEmpty())"Save as new look" else "Rename look")},
         text={Column{
             OutlinedTextField(value,{value=it.take(36)},singleLine=true,label={Text("Look name")},isError=exists)
             if(exists)Note("That name is already in use.")
@@ -157,10 +128,10 @@ import org.json.JSONObject
 }
 
 @Composable fun ColorStudio(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit){
-    val s=remember{Settings(host,host.settings)}
+    val s=LocalSession.current.draft
     val computed=WallpaperTint(host,s)
     LaunchedEffect(computed,s.followColors){if(s.followColors && computed!=null)s.accentColor=computed.toArgb()}
-    EditorFrame("Colors",back,{host.settings.applyFrom(s,colorKeys);go(Page.HOME)},
+    EditorFrame("Colors",back,{go(Page.HOME)},
         {LookPreview(host,s,active,it)}){
         Toggle("Follow wallpaper colors",s.followColors){s.followColors=it}
         ColorChoice(host,s,ColorTarget.ACCENT){s.followColors=false;s.accentColor=it}

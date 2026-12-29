@@ -1,4 +1,10 @@
-# Luma 0.9.2 acceptance
+# Luma 0.9.3 acceptance
+
+- V8 Keep appearance edits in one draft across editors. Back returns to the prior editor. Provide grouped Undo and Redo, section resets, Apply and a choice to discard. Keep Android wallpaper targets and privacy controls separate.
+- V9 Support drag placement with collision feedback, stable favorites when revealing the alphabet, drag ordering, groups, icons or text, dock shape and opacity. Use the configured gear size and opacity on Home. Keep group membership out of exported files.
+- V10 Preview named looks, duplicate them, update from Home, preserve icons by choice and restore a previous local appearance. Match the preview and applied rotating artwork. Keep private artwork version checks.
+- H11 Preview drawer position, transparency and alphabet controls. Offer list and grid, alphabet jumps, gesture dismissal and search by original or custom name, without showing hidden apps or duplicate matches.
+- W8 Share framing, pinch, pan, reset, blur, brightness and dimming across Home and lock editing. Preview both destinations. Keep lock sources independent of new Home edits. Use local time for rotation and avoid background services.
 
 - H10 Return to the search query or drawer position after closing app options. Give favorites priority over the invisible alphabet. Exclude every launcher entry of hidden packages from app lists and clock or calendar shortcuts.
 - W7 Keep the previous lock source and framing until Android confirms Apply for Lock or Both. Preserve device-local icon choices on appearance import. Ignore private photo references in portable files and preserve the existing wallpaper in that case.

@@ -29,22 +29,19 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
 @Composable fun ClockStudio(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit,weather:Forecast?,failed:Boolean){
-    val s=remember(host){Settings(host,host.settings)}
-    var tab by remember {mutableIntStateOf(0)}
+    val session=LocalSession.current
+    val s=session.draft
+    val tab=session.clockTab
     var faces by remember {mutableStateOf(false)}
-    fun apply(page:Page){
-        host.settings.applyFrom(s,clockKeys)
-        go(page)
-    }
     fun setClock(i:Int){
         s.style=i;s.twoTone=false
         s.applyFonts(s.fonts().copy(clock=null))
     }
     val now=LocalDateTime.now()
     val sample=now.format(DateTimeFormatter.ofPattern(if(s.hour==2 || s.hour==0 && android.text.format.DateFormat.is24HourFormat(host))"HH:mm" else "h:mm"))
-    EditorFrame("Clock",back,{apply(Page.HOME)},
+    EditorFrame("Clock",back,{go(Page.HOME)},
         {LookPreview(host,s,active,it,movable=true,weather=weather,failed=failed)},
-        {StudioTabs(listOf("Style","Position","Details"),tab){tab=it}}){
+        {StudioTabs(listOf("Style","Position","Details"),tab){session.clockTab=it}}){
         when(tab){
             0->{
                 SectionTitle("Clock face","All 20"){faces=true}
@@ -65,7 +62,7 @@ import kotlin.math.*
                 StudioSlider("Text shadow",s.clockShadow,0..100){s.clockShadow=it}
                 Toggle("Glass clock",s.clockGlass){s.clockGlass=it}
                 if(s.clockGlass)GlassSettings(s)
-                Action("Clock font",s.fonts().clock?.title?:"Use the clock face"){apply(Page.FONTS)}
+                Action("Clock font",s.fonts().clock?.title?:"Use the clock face"){go(Page.FONTS)}
             }
             1->{
                 SectionTitle("Alignment","Reset"){s.posX=.12f;s.posY=.30f}
@@ -91,8 +88,8 @@ import kotlin.math.*
                 PanelGroup{
                     Toggle("Show date",s.date){s.date=it}
                     Toggle("Weather",s.showWeather){s.showWeather=it}
-                    StudioRow("sun","Weather & calendar",if(s.city.isBlank())"Set up" else s.city){apply(Page.DETAILS)}
-                    StudioRow("clock","Tap the time",timeNames[s.timeAction]){apply(Page.TIME_ACTION)}
+                    StudioRow("sun","Weather & calendar",if(s.city.isBlank())"Set up" else s.city){go(Page.DETAILS)}
+                    StudioRow("clock","Tap the time",timeNames[s.timeAction]){go(Page.TIME_ACTION)}
                 }
                 if(s.showWeather && s.city.isBlank()) Note("The preview uses a sample temperature. Choose a city to see live weather on Home.")
                 SectionTitle("Time format")

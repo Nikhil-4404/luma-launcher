@@ -99,47 +99,79 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
     HorizontalDivider(color=tile)
 }
 
+@Composable internal fun EditorPanel(host:MainActivity,page:Page,active:List<Entry>,session:EditSession,
+        weather:Forecast?,failed:Boolean,back:()->Unit,go:(Page)->Unit,find:()->Unit,restore:()->Unit){
+    val s=session.draft
+    val apply={go(Page.HOME)}
+    CompositionLocalProvider(LocalSession provides session,LocalEditor provides s,
+        LocalFonts provides FontSet(Face.GOOGLE),LocalMotion provides s.motion){
+        Surface(color=charcoal,contentColor=Color.White,modifier=Modifier.fillMaxSize().editTouches(session)
+            .clickable(interactionSource=null,indication=null,onClick={})){
+            Box(Modifier.safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
+                Column(Modifier.widthIn(max=580.dp).fillMaxSize()){
+                    Column(Modifier.fillMaxWidth().weight(1f)){
+                        when(page){
+                            Page.MENU->StudioHub(host,active,back,go,find,restore,weather,failed)
+                            Page.CLOCK->ClockStudio(host,active,back,go,weather,failed)
+                            Page.ART->IconStudio(host,active,back,go)
+                            Page.PALETTE->ColorStudio(host,active,back,go)
+                            Page.DRAWER->DrawerEditor(host,s,active,back,apply)
+                            Page.FONTS->FontStudio(host,active,back,apply)
+                            else->{
+                                val title=when(page){
+                                    Page.PINS->"Favorites"
+                                    Page.ADD_PINS->"Choose favorites"
+                                    Page.TIME_ACTION->"Tap the time"
+                                    else->"Choose an app"
+                                }
+                                StudioTop(title,back,apply)
+                                Column(Modifier.fillMaxSize().padding(horizontal=18.dp)){
+                                    when(page){
+                                        Page.PINS->FavoritesPanel(host,active,go,weather,failed)
+                                        Page.ADD_PINS->PinPicker(host,active)
+                                        Page.TIME_ACTION->Column(Modifier.verticalScroll(rememberScrollState())){
+                                            ClockActions(host,go,back)
+                                        }
+                                        Page.TIME_PICKER->ClockTargets(host,active){
+                                            if(session.path.isEmpty())apply() else back()
+                                        }
+                                        else->Unit
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    EditorBar(page,session)
+                }
+            }
+        }
+    }
+}
+
 @Composable fun Panels(host:MainActivity,page:Page,active:List<Entry>,picked:Entry?,candidate:Int,weather:Forecast?,
-                       failed:Boolean,retry:()->Unit,back:()->Unit,go:(Page)->Unit,preview:(Int)->Unit,find:()->Unit){
+                       failed:Boolean,retry:()->Unit,back:()->Unit,go:(Page)->Unit,preview:(Int)->Unit){
     val s=host.settings
-    if(page==Page.MENU || page==Page.CLOCK || page==Page.ART || page==Page.STYLES || page==Page.PALETTE){
+    if(page==Page.STYLES){
         Surface(color=charcoal,contentColor=Color.White,modifier=Modifier.fillMaxSize().clickable(
             interactionSource=null,indication=null,onClick={})){
             Box(Modifier.safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                 CompositionLocalProvider(LocalFonts provides FontSet(Face.GOOGLE)){
-                    Column(Modifier.widthIn(max=580.dp).fillMaxSize()){
-                        when(page){
-                            Page.MENU->StudioHub(host,active,back,go,find)
-                            Page.CLOCK->ClockStudio(host,active,back,go,weather,failed)
-                            Page.ART->IconStudio(host,active,back,go)
-                            Page.STYLES->LookLibrary(host,active,back,go)
-                            Page.PALETTE->ColorStudio(host,active,back,go)
-                            else->Unit
-                        }
-                    }
+                    Column(Modifier.widthIn(max=580.dp).fillMaxSize()){LookLibrary(host,active,back,go)}
                 }
             }
         }
         return
     }
+
     val title=when(page){
-        Page.ART,Page.PALETTE,Page.STYLES->""
         Page.LOCK->"Lock screen"
-        Page.ADD_PINS->"Choose favorites"
         Page.INTRO->"Welcome to Luma"
-        Page.MENU->"Customize"
-        Page.FONTS->"Font packs"
-        Page.CLOCK->"Clock style"
-        Page.POSITION->"Position"
-        Page.TIME_PICKER->"Choose an app"
-        Page.TIME_ACTION->"Tap the time"
         Page.WATCH->"Stopwatch"
-        Page.LETTERS->"Home & gestures"
+
         Page.WALLS->"Wallpapers"
         Page.LOOKS->"Themes"
         Page.THEME->themes[candidate].name
         Page.APP->picked?.title?:"App"
-        Page.PINS->"Favorites"
         Page.PRIVACY->"Privacy & security"
         Page.HIDDEN->"Hidden apps"
         Page.DETAILS->"At a glance"
@@ -157,17 +189,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
                 .clickable(interactionSource=null,indication=null){}) {
             key(page){
                 if(page==Page.LOCK)LockEditor(host,back){go(Page.HOME)}
-                else if(page==Page.FONTS){
-                    // Keep the editor readable even when the preview uses a display face.
-                    CompositionLocalProvider(LocalFonts provides FontSet()){
-                        FontStudio(host,active,back){draft->s.applyFonts(draft);go(Page.HOME)}
-                    }
-                }else Column(Modifier.padding(horizontal=18.dp,vertical=10.dp)){
+                else Column(Modifier.padding(horizontal=18.dp,vertical=10.dp)){
                     PanelHeader(page,title,back,true){go(Page.HOME)}
-                    if(page==Page.PINS)FavoritesPanel(host,active,go,weather,failed)
-                    else if(page==Page.ADD_PINS)PinPicker(host,active)
-                    else if(page==Page.TIME_PICKER)ClockTargets(host,active){go(Page.HOME)}
-                    else if(page==Page.WALLS || page==Page.LOOKS)Gallery(host,page,preview,go)
+                    if(page==Page.WALLS || page==Page.LOOKS)Gallery(host,page,preview,go)
                     else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom=16.dp)){
                         when(page){
                             Page.INTRO->{
@@ -182,9 +206,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
                                 Note("Hold the wallpaper for settings. You can switch back at any time in Android’s Home app settings.")
                                 Action("Preview Luma"){s.welcome=false;go(Page.HOME)}
                             }
-                            Page.TIME_ACTION->ClockActions(host,go)
                             Page.WATCH->Stopwatch()
-                            Page.LETTERS->HomeOptions(host)
+
                             Page.DETAILS, Page.WEATHER->Details(host,weather,failed,retry)
                             Page.THEME->ThemePreview(host,candidate){go(Page.HOME)}
                             Page.APP->if(picked!=null)AppOptions(host,picked,back)
@@ -199,42 +222,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
         }
     }
 }
-@Composable fun HomeOptions(host:MainActivity){
-    val s=host.settings
-    Group("Animation speed")
-    Options(listOf("Off","Fast","Normal","Gentle"),s.motion){s.motion=it}
-    GestureControls(s)
-    Group("App drawer")
-    Toggle("Settings gear on Home",s.homeGear){s.homeGear=it}
-    Note("The gear is always available beside Search in the app drawer.")
-    Scale("Opening position",s.drawerStart,0..60,"%"){s.drawerStart=it}
-    Scale("Wallpaper transparency",s.drawerTransparency,0..100,"%"){s.drawerTransparency=it}
-    Note("Opening position leaves space above your first apps. Scroll up to fill the screen. At 100% transparency the drawer adds no tint.")
-    Group("Alphabet")
-    Toggle("Auto-hide A–Z",s.hideRail){s.hideRail=it}
-    if(s.hideRail){
-        val times=listOf(1,3,5,10)
-        Options(times.map{"$it sec"},times.indexOf(s.delaySeconds)){s.delaySeconds=times[it]}
-    }
-    Toggle("Show letters on the left",s.left){s.left=it}
-    Note("Tap the wallpaper or slide along the edge for A–Z. Scroll anywhere in the list. Pull down from the top of the list to return Home.")
-    Group("Status bar")
-    Toggle("Auto-hide on Home",s.hideStatus){s.hideStatus=it}
-    if(s.hideStatus){
-        Toggle("Use Android’s temporary bar",s.systemReveal){s.systemReveal=it}
-        Note(if(s.systemReveal)"Swipe down from the top edge. Your phone controls the tint and timeout."
-            else "Swipe down near the top for a three-second reveal. If edge gestures differ on your device, try Android’s temporary bar.")
-    }
-    Group("App list")
-    Toggle("Show app icons",s.icons){s.icons=it;if(!it)s.drawerNames=true}
-    Options(listOf("Sans","Serif","Mono","Round"),legacyFaces.indexOf(LocalFonts.current.apps)){
-        s.face=it
-        s.applyFonts(s.fonts().copy(apps=legacyFaces[it]))
-    }
-    Scale("Base app name size",s.textSize,14..26," sp"){s.textSize=it}
-    Scale("Row height",s.rowHeight,48..78," dp"){s.rowHeight=it}
-}
-
 fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
 
 @Composable fun Thumb(host:MainActivity,id:Int){
@@ -248,7 +235,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     var chosen by remember {mutableIntStateOf(-1)}
     val theme=page==Page.LOOKS
     LaunchedEffect(host.pendingPhoto,theme){if(!theme && host.pendingPhoto!=0)chosen=PICKED_PHOTO}
-    val today=wallpaperIndex(s.wall,s.rotate,LocalDate.now().toEpochDay(),s.favorites)
+    val today=s.today()
     val starred=s.favorites
     val ids=if(theme)(0..11).toList() else (0..59).filter{!saved||it.toString() in starred}
     LazyVerticalGrid(columns=GridCells.Adaptive(if(theme)130.dp else 93.dp),
@@ -262,7 +249,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
                     if(it)sync.applySelection(today) else sync.disconnect()
                 }
                 if(s.syncAndroidHome){
-                    Note("Home is the default for new images. You can also choose Lock only or Both. Daily rotation updates Home only.")
+                    Note("Home is the default for new images. You can also choose Lock only or Both. Rotation updates Home only.")
                     when {
                         sync.busy -> Note("Updating Android Home…")
                         sync.matched(today) -> Note("Android Home is synced.")
@@ -277,16 +264,28 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
                     "Preview it and choose where to apply it"){
                     if(!host.importing && !sync.busy)host.importImage()
                 }
-                if(today!=-1)Action("Save a copy","Export the current image as a JPEG"){host.saveHomeImage(today)}
+                if(today!=-1){
+                    Action("Edit current wallpaper","Crop, brightness, blur and dimming"){if(!sync.busy)chosen=today}
+                    Action("Save a copy","Export the current image as a JPEG"){host.saveHomeImage(today)}
+                }
                 if(host.photoFile.exists()){
                     Action("Use my last photo"){chosen=-2}
                 }
                 RemovePrivatePhotos(host,-2){go(Page.HOME)}
-                Toggle("Rotate daily",s.rotate){
-                    s.rotate=it
-                    sync.applySelection(wallpaperIndex(s.wall,it,LocalDate.now().toEpochDay(),s.favorites))
+                Toggle("Rotate wallpapers",s.rotate){
+                    if(!sync.busy){
+                        s.rotate=it
+                        sync.applySelection(s.today())
+                    }
                 }
-                if(s.rotate) Note(if(starred.isEmpty())"Cycles through all 60 designs." else "Cycles through starred designs.")
+                if(s.rotate){
+                    Group("Change wallpaper every")
+                    Options(listOf("1 hr","3 hr","6 hr","12 hr","Day","Week"),rotationIntervals.indexOf(s.rotationHours)){
+                        if(!sync.busy)s.rotationHours=rotationIntervals[it]
+                    }
+                    Note((if(starred.isEmpty())"Cycles through all 60 designs." else "Cycles through starred designs.")+
+                        " Updates when Luma is visible, using local time.")
+                }
                 Scale("Dim background",s.dim,0..75,"%"){s.dim=it}
                 Options(listOf("All 60","Saved · "+starred.size),if(saved)1 else 0){saved=it==1}
                 if(ids.isEmpty())Note("Open a wallpaper and save it with the star.")
@@ -315,27 +314,42 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
             if(selected==PICKED_PHOTO)host.discardPendingPhoto()
             chosen=-1
         }
-        Dialog(onDismissRequest={if(!busy)close()}){
-            Surface(color=ink,contentColor=Color.White,shape=RoundedCornerShape(24.dp)){
-                Column(Modifier.padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Box(Modifier.weight(1f,fill=false).aspectRatio(.45f).clip(RoundedCornerShape(18.dp)).background(tile)){
-                        WallpaperPreview(host,selected)
-                        if(selected>=0){
-                            val id=selected.toString()
-                            IconButton(onClick={s.saves=(if(id in starred)starred-id else starred+id).joinToString("|")},
-                                modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(ink,CircleShape)){
-                                Icon(Icons.Default.Star,"Toggle saved",tint=if(id in starred)warm else Color.Gray)
+        val source=wallpaperBitmap(host,selected)
+        val aspect=wallpaperAspect()
+        val defaults=Framing(dim=if(target==WallpaperTarget.LOCK)0 else s.dim)
+        var edited by remember {mutableStateOf<Framing?>(null)}
+        val frame=edited ?: defaults
+        val (photo,ready)=softenedPreview(source,frame.blur)
+        Dialog(onDismissRequest={if(!busy)close()},properties=androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
+            Surface(color=ink,contentColor=Color.White,modifier=Modifier.fillMaxSize()){
+                Box(Modifier.safeDrawingPadding(),contentAlignment=Alignment.TopCenter){
+                    Column(Modifier.widthIn(max=580.dp).fillMaxSize().padding(horizontal=18.dp)){
+                        StudioTop("Wallpaper",{close()},null,close=true,enabled=!busy)
+                        CropEditor(host,photo,frame,aspect,target,{if(!busy)edited=it},actions={
+                            if(selected>=0){
+                                val id=selected.toString()
+                                TextButton(enabled=!busy,onClick={
+                                    s.saves=(if(id in starred)starred-id else starred+id).joinToString("|")
+                                }){
+                                    Icon(Icons.Default.Star,null,tint=if(id in starred)warm else Color.Gray)
+                                    LumaText(if(id in starred)"Saved" else "Save",Modifier.padding(start=6.dp))
+                                }
                             }
+                            if(selected>=0)PhotoCredit(host,selected)
+                        },raw=frame==defaults){
+                            DestinationPicker(target,!s.syncAndroidHome,!busy){target=it}
+                            Button(onClick={
+                                if(source!=null && photo!=null){
+                                    val crop=if(frame==defaults)null else WallpaperCrop(source,frame,aspect,photo)
+                                    host.wallpaperSync.applyArtwork(selected,target,crop=crop){close();go(Page.HOME)}
+                                }
+                            },enabled=!busy && ready,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                                LumaText(if(busy)"Applying…" else target.applyLabel())
+                            }
+                            CropControls(frame){if(!busy)edited=it}
                         }
                     }
-                    if(selected>=0)PhotoCredit(host,selected)
-                    DestinationPicker(target,!s.syncAndroidHome,!busy){target=it}
-                    Button(onClick={
-                        host.wallpaperSync.applyArtwork(selected,target){close();go(Page.HOME)}
-                    },enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
-                        LumaText(if(busy)"Applying…" else target.applyLabel())
-                    }
-                    TextButton(enabled=!busy,onClick={close()}){LumaText("Cancel")}
                 }
             }
         }
@@ -373,9 +387,9 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
     TextButton(onClick={label=original}){LumaText("Reset name")}
 }
-@Composable fun Organize(host:MainActivity,active:List<Entry>,page:Page){
-    val s=host.settings
+@Composable fun Organize(host:MainActivity,active:List<Entry>,page:Page,scroll:ScrollState?=null){
     val pin=page==Page.PINS
+    val s=if(pin)LocalEditor.current ?: host.settings else host.settings
     val list=remember(pin,active,s.pins,s.hidden,host.entries){
         if(pin)matching(active,'★',"",s.pinned) else {
             val blocked=s.blocked.hiddenPackages()
@@ -383,22 +397,60 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
         }
     }
     if(list.isEmpty()) Note(if(pin)"Hold an app in search or the alphabet list to add a favorite." else "No hidden apps.")
-    list.forEachIndexed { i,e->
-        Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically){
-            LumaText(e.title,Modifier.weight(1f),face=LocalFonts.current.apps,fontSize=LocalFonts.current.labelSize(16).sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+    val groups=s.groups()
+    var dragged by remember(list){mutableIntStateOf(-1)}
+    var target by remember(list){mutableIntStateOf(-1)}
+    var delta by remember(list){mutableFloatStateOf(0f)}
+    list.forEachIndexed { i,e-> key(e.id){
+        val moving=dragged==i
+        val shift=when{
+            dragged<0 -> 0
+            i>dragged && i<=target -> -1
+            i<dragged && i>=target -> 1
+            else -> 0
+        }
+        var rowY by remember {mutableFloatStateOf(0f)}
+        Row(Modifier.fillMaxWidth().heightIn(min=60.dp).onPlaced {rowY=it.positionInParent().y}
+            .zIndex(if(moving)1f else 0f).graphicsLayer {translationY=if(moving)delta else shift*size.height}
+            .background(if(moving)tile else Color.Transparent,RoundedCornerShape(15.dp)),
+            verticalAlignment=Alignment.CenterVertically){
             if(pin){
                 fun move(to:Int){
-                    val fresh=list.map{it.id}.toMutableList()
-                    fresh.add(to,fresh.removeAt(i));s.pins=(fresh+s.pinned.filter{it !in fresh}).joinToString("|")
+                    s.pins=reorderPins(s.pinned,list.map {it.id},i,to).joinToString("|")
+                }
+                Box(Modifier.width(48.dp).height(60.dp).semantics {contentDescription="Drag to reorder "+e.title}
+                    .pointerInput(list,i){
+                        detectVerticalDragGestures(
+                            onDragStart={dragged=i;target=i;delta=0f;host.tick()},
+                            onDragCancel={dragged=-1},
+                            onDragEnd={move(target);dragged=-1}
+                        ){change,dy->
+                            change.consume()
+                            val y=rowY+delta-(scroll?.value ?: 0)
+                            val extra=if(scroll!=null && (dy>0 && y+size.height>scroll.viewportSize || dy<0 && y<0))
+                                scroll.dispatchRawDelta(dy) else 0f
+                            delta=(delta+dy+extra).coerceIn(-i*size.height.toFloat(),(list.lastIndex-i)*size.height.toFloat())
+                            target=i+(delta/size.height).roundToInt()
+                        }
+                    },contentAlignment=Alignment.Center){Icon(Icons.Default.Menu,null,tint=subtle)}
+                Box(Modifier.weight(1f)){
+                    FavoriteGroupPicker(e.title,groups[e.id] ?: 0,favoriteGroups.indices.toList()){choice->
+                        val changed=JSONObject(groups)
+                        if(choice==0)changed.remove(e.id) else changed.put(e.id,choice)
+                        s.pinGroups=changed.toString()
+                    }
                 }
                 IconButton(enabled=i>0,onClick={move(i-1)}){Icon(Icons.Default.KeyboardArrowUp,"Move up")}
                 IconButton(enabled=i<list.lastIndex,onClick={move(i+1)}){Icon(Icons.Default.KeyboardArrowDown,"Move down")}
                 IconButton(onClick={s.pins=(s.pinned-e.id).joinToString("|")}){Icon(Icons.Default.Close,"Unpin")}
-            }else TextButton(onClick={
-                s.hidden=s.blocked.filterNot {it.substringBefore('/')==e.packageName}.joinToString("|")
-            }){ LumaText("Show") }
+            }else{
+                LumaText(e.title,Modifier.weight(1f),face=LocalFonts.current.apps,fontSize=LocalFonts.current.labelSize(16).sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                TextButton(onClick={
+                    s.hidden=s.blocked.filterNot {it.substringBefore('/')==e.packageName}.joinToString("|")
+                }){ LumaText("Show") }
+            }
         }
-    }
+    }}
 }
 @Composable fun Details(host:MainActivity,weather:Forecast?,failed:Boolean,retry:()->Unit){
     val s=host.settings
@@ -425,7 +477,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.2 · Personal build")
+    Group("Luma 0.9.3 · Personal build")
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

@@ -8,8 +8,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
@@ -18,7 +21,7 @@ import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
 @Composable fun FavoritesPanel(host:MainActivity,active:List<Entry>,go:(Page)->Unit,weather:Forecast?,failed:Boolean){
-    val s=host.settings
+    val s=LocalEditor.current ?: host.settings
     val pins=remember(active,s.pins){matching(active,'★',"",s.pinned)}
     val previewApps=remember(active,pins){pins.ifEmpty {suggestedApps(active)}}
     val scroll=rememberScrollState()
@@ -37,7 +40,7 @@ import kotlin.math.roundToInt
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom=16.dp)){
                 if(!sticky)position()
                 PinOptions(host,active,go)
-                Organize(host,active,Page.PINS)
+                Organize(host,active,Page.PINS,scroll)
             }
         }
     }
@@ -45,7 +48,7 @@ import kotlin.math.roundToInt
 
 @Composable private fun PositionCard(host:MainActivity,apps:List<Entry>,active:List<Entry>,height:Dp,
                                      weather:Forecast?,failed:Boolean){
-    val s=host.settings
+    val s=LocalEditor.current ?: host.settings
     val x=remember(s.pinX){mutableIntStateOf(s.pinX)}
     val y=remember(s.pinY,s.favoriteHeight){mutableIntStateOf(s.favoriteHeight)}
     val placement=remember(x,y){{IntOffset(x.intValue,y.intValue)}}
@@ -57,7 +60,7 @@ import kotlin.math.roundToInt
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
         Box(Modifier.fillMaxWidth(.39f).heightIn(max=height-24.dp),contentAlignment=Alignment.Center){
             Box(Modifier.aspectRatio(ratio).clip(RoundedCornerShape(13.dp))){
-                HomePreview(host,apps,active,screen,placement,weather,failed)
+                HomePreview(host,apps,active,screen,placement,weather,failed,s)
                 Box(Modifier.matchParentSize().clickable{expanded=true}.semantics {contentDescription="Expand favorites preview"}){
                     Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp)
                         .background(ink.copy(.65f),RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){
@@ -75,13 +78,12 @@ import kotlin.math.roundToInt
         }
     }
     if(expanded)Dialog(onDismissRequest={expanded=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
-        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+        Box(Modifier.fillMaxSize().editTouches(LocalSession.current),contentAlignment=Alignment.Center){
             Box(Modifier.aspectRatio(ratio).clip(RoundedCornerShape(14.dp))){
-                HomePreview(host,apps,active,screen,placement,weather,failed)
-                Box(Modifier.matchParentSize().clickable{expanded=false}.semantics {contentDescription="Close favorites preview"}){
-                    sText("Tap to close",Modifier.align(Alignment.TopCenter).padding(8.dp)
-                        .background(ink.copy(.85f),RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=8.dp),14)
-                }
+                HomePreview(host,apps,active,screen,null,weather,failed,s,movable=true)
+            }
+            FilledTonalButton(onClick={expanded=false},modifier=Modifier.align(Alignment.TopEnd).padding(12.dp)){
+                Text("Done")
             }
         }
     }
@@ -102,8 +104,13 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun HomePreview(host:MainActivity,apps:List<Entry>,active:List<Entry>,screen:IntSize,
                             placement:(()->IntOffset)?,weather:Forecast?,failed:Boolean,
-                            s:Settings=host.settings,movable:Boolean=false){
+                            s:Settings=host.settings,movable:Boolean=false,previewDark:Boolean=false,
+                            backdrop:(@Composable ()->Unit)?=null){
     val rail=!s.hideRail
+    var clock by remember {mutableStateOf(Rect.Zero)}
+    var favorites by remember {mutableStateOf(Rect.Zero)}
+    var gear by remember {mutableStateOf(Rect.Zero)}
+    val showApps=s.homePins && apps.isNotEmpty()
     val safe=WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.navigationBarsIgnoringVisibility)
         .union(WindowInsets.displayCutout)
     Box(Modifier.fillMaxSize().clearAndSetSemantics{}.layout {measurable,limits->
@@ -116,17 +123,32 @@ import kotlin.math.roundToInt
             }
         }
     }){
-        val dark=s.clockIsDark(PreviewArt(host,s))
+        val dark=if(backdrop==null)s.clockIsDark(PreviewArt(host,s)) else {backdrop();previewDark}
         Box(Modifier.fillMaxSize().padding(safe.asPaddingValues()).consumeWindowInsets(safe)){
             Box(Modifier.zIndex(if(movable)2f else 0f)){
                 HomeClock(host,LocalDateTime.now(),null,weather,failed,rail,dark,s.placement(),movable,
-                    {s.posX=it.x;s.posY=it.y},{},{},{},preview=true,s=s){}
+                    {s.posX=it.x;s.posY=it.y},{},{},{},preview=true,s=s,onBounds={clock=it}){}
             }
             if(rail)Box(Modifier.align(if(s.left)Alignment.CenterStart else Alignment.CenterEnd)){
                 val directory=remember(active,s.pins){AppDirectory(active,s.pinned,includeEmpty=false)}
                 Alphabet(host,directory,rememberLazyListState(),false,false,true,dark,{},s){}
             }
-            if(s.homePins)HomeFavorites(host,apps,rail,{},{},placement,s)
+            if(showApps)HomeFavorites(host,apps,rail,{},{},placement,s,movable){favorites=it}
+            if(s.homeGear){
+                SettingsGear(Modifier.align(if(s.left)Alignment.TopEnd else Alignment.TopStart)
+                    .padding(12.dp).onGloballyPositioned {gear=it.boundsInRoot()},s.gearSize.dp,s.gearAlpha/100f){}
+            }
+        }
+    }
+    if(movable){
+        val collision=when{
+            showApps && favorites.overlaps(clock)->"Clock and favorites overlap"
+            s.homeGear && (gear.overlaps(clock) || showApps && gear.overlaps(favorites))->"Settings gear overlaps another item"
+            else -> null
+        }
+        if(collision!=null)Box(Modifier.fillMaxSize().padding(16.dp),contentAlignment=Alignment.Center){
+            sText(collision,Modifier.background(Color(0xff80362c),RoundedCornerShape(16.dp))
+                .padding(horizontal=12.dp,vertical=7.dp).semantics {liveRegion=LiveRegionMode.Polite},14)
         }
     }
 }

@@ -52,7 +52,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 data class Placement(val x:Float,val y:Float,val scale:Int)
 fun Settings.placement()=Placement(posX,posY,scale)
 
-enum class Page { PRIVACY, STYLES, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, LETTERS, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT }
+enum class Page { PRIVACY, STYLES, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, DRAWER, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT }
 val ink=Color(0xff111318)
 val tile=Color(0xff21242a)
 val subtle=Color(0xffbfc1c7)
@@ -106,6 +106,7 @@ val warm=Color(0xffffc08c)
         }
     }
     var page by host.currentPage
+    var editor by remember {mutableStateOf<EditSession?>(null)}
     var picked by remember { mutableStateOf<Entry?>(null) }
     var rail by remember { mutableStateOf(false) }
     var browsing by remember { mutableStateOf(false) }
@@ -119,7 +120,7 @@ val warm=Color(0xffffc08c)
     LaunchedEffect(dynamic){if(s.followColors && dynamic!=null)s.accentColor=dynamic.toArgb()}
     val accent=s.settingsColor()
     val active=remember(host.entries,s.aliases,s.hidden){visibleApps(host.entries,s.blocked,s.names())}
-    val directory=remember(active,s.pins){AppDirectory(active,s.pinned,includeEmpty=false)}
+    val directory=remember(active,s.pins,s.drawerGrid){AppDirectory(active,s.pinned,includeEmpty=false,grid=s.drawerGrid)}
     // A pointer gesture may outlive the first asynchronous package load.
     val currentDirectory by rememberUpdatedState(directory)
     val state=rememberLazyListState()
@@ -134,6 +135,7 @@ val warm=Color(0xffffc08c)
     fun clear(){browsing=false;rail=false;reveal.release()}
     val access=host.access
     fun go(p:Page){
+        if(p.editable && !page.editable)editor=EditSession(host)
         if(p!=page)access.cancel()
         if(p!=Page.HIDDEN)access.leaveHidden()
         if(p==Page.HOME)access.lock()
@@ -141,6 +143,17 @@ val warm=Color(0xffffc08c)
         if((p==Page.HOME && page!=Page.APP) || p==Page.MENU || p==Page.POSITION)clear()
         if(p==Page.POSITION){draft=s.placement();tools=true}
         page=p
+    }
+    fun fromEditor(p:Page){
+        val session=editor ?: return
+        when {
+            p==Page.HOME -> {session.apply();go(p)}
+            p.editable -> {
+                if(page!=p)session.path.addLast(page)
+                go(p)
+            }
+            else -> session.finish{go(p)}
+        }
     }
     fun choose(l:Char){
         searching=l=='?'
@@ -159,21 +172,23 @@ val warm=Color(0xffffc08c)
         }
     }
     fun back(){
+        if(page.editable){
+            val session=editor ?: return go(Page.HOME)
+            val parent=session.path.removeLastOrNull()
+            if(parent==null)session.finish{go(Page.HOME)} else go(parent)
+            return
+        }
         when(page){
             Page.HOME -> clear()
             Page.INTRO -> {s.welcome=false;go(Page.HOME)}
-            Page.WEATHER,Page.MENU,Page.WATCH -> go(Page.HOME)
-            Page.ADD_PINS -> page=Page.PINS
+            Page.WEATHER,Page.WATCH -> go(Page.HOME)
             Page.APP -> {picked=null;go(Page.HOME)}
             Page.THEME -> page=Page.LOOKS
-            Page.POSITION,Page.TIME_ACTION -> page=Page.CLOCK
-            Page.TIME_PICKER -> page=Page.TIME_ACTION
+            Page.POSITION -> go(Page.CLOCK)
             else -> go(Page.MENU)
         }
     }
-    val wall=remember(s.wall,s.rotate,s.saves,now.dayOfYear){
-        wallpaperIndex(s.wall,s.rotate,now.toLocalDate().toEpochDay(),s.favorites)
-    }
+    val wall=s.today(now)
     val sync=host.wallpaperSync
     LaunchedEffect(wall,host.resume,sync.busy,s.linkedHomeId){
         if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))sync.refresh(wall)
@@ -190,6 +205,7 @@ val warm=Color(0xffffc08c)
         }
     }
     LaunchedEffect(host.epoch){ if(host.epoch>0)clear() }
+    LaunchedEffect(home){if(home)editor=null}
     LaunchedEffect(rail,browsing,s.delaySeconds,s.hideRail,home){
         if(home && rail && !browsing && s.hideRail){
             delay(s.delaySeconds*1000L);rail=false
@@ -212,6 +228,7 @@ val warm=Color(0xffffc08c)
             PrivacyCurtain(host,guardedHidden){go(Page.HOME)}
             return@MaterialTheme
         }
+        if(page.editable)editor?.let {ConfirmEdits(it)}
         Box(Modifier.fillMaxSize()){
             val art=HomeBackground(host,displayWall,host.artVersion(displayWall))
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=s.dim/100f)))
@@ -305,7 +322,8 @@ val warm=Color(0xffffc08c)
             if(!browsing && home && s.homeGear){
                 SettingsGear(Modifier.align(if(s.left)Alignment.TopEnd else Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                    .padding(12.dp).graphicsLayer { alpha=(1f-reveal.progress*2.1f).coerceAtLeast(0f) }){go(Page.MENU)}
+                    .padding(12.dp).graphicsLayer { alpha=(1f-reveal.progress*2.1f).coerceAtLeast(0f) },
+                    s.gearSize.dp,s.gearAlpha/100f){go(Page.MENU)}
             }
             if(!browsing && home && !host.defaultHome){
                 FilledTonalButton(onClick=host::setHome,modifier=Modifier.align(Alignment.BottomCenter)
@@ -348,8 +366,12 @@ val warm=Color(0xffffc08c)
                 },modifier=Modifier.fillMaxSize(),label="Customize"){p->
                     if(p!=Page.HOME){
                         CompositionLocalProvider(LocalSystemLight provides (if(displayWall==-1)wall to systemLight else null)){
-                            Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.clear();retry++},::back,::go,
-                                {candidate=it;page=Page.THEME},{go(Page.HOME);choose('?')})
+                            if(p.editable){
+                                val session=remember {editor}
+                                if(session!=null)EditorPanel(host,p,active,session,weather,weatherError,::back,::fromEditor,
+                                    {go(Page.HOME);choose('?')},{go(Page.HOME);host.restore()})
+                            }else Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.clear();retry++},::back,::go,
+                                {candidate=it;page=Page.THEME})
                         }
                     }
                 }
@@ -383,7 +405,7 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
 @Composable fun HomeClock(host:MainActivity,now:LocalDateTime,event:String?,weather:Forecast?,failed:Boolean,
                        visibleRail:Boolean,dark:Boolean,placement:Placement,edit:Boolean,
                        move:(Placement)->Unit,hideTools:()->Unit,onStyle:()->Unit,onForecast:()->Unit,
-                       preview:Boolean=false,s:Settings=host.settings,onTime:()->Unit){
+                       preview:Boolean=false,s:Settings=host.settings,onBounds:((Rect)->Unit)?=null,onTime:()->Unit){
     val density=LocalDensity.current
     val current by rememberUpdatedState(placement)
     val fg=s.inkColor(if(dark)Color(0xff111216) else Color.White)
@@ -416,7 +438,8 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
             val margin=with(density){12.dp.roundToPx()}
             val x=placed(placement.x,w,item.width,margin,margin).coerceIn(start,(w-end-item.width).coerceAtLeast(start))
             IntOffset(x,placed(placement.y,h,item.height,0,0))
-        }.widthIn(max=cap).heightIn(max=maxHeight).onSizeChanged {item=it}.then(adjust)){
+        }.widthIn(max=cap).heightIn(max=maxHeight).onSizeChanged {item=it}.then(adjust)
+            .then(if(onBounds==null)Modifier else Modifier.onGloballyPositioned {onBounds(it.boundsInRoot())})){
             ClockBlock(host,s,now,size,fg,event,weather,failed,edit || preview,preview,onStyle,onForecast,onTime)
         }
     }

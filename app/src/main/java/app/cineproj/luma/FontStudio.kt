@@ -41,10 +41,9 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
     Part.NUMBERS->copy(digits=face)
 }
 
-@Composable fun FontStudio(host:MainActivity,active:List<Entry>,cancel:()->Unit,apply:(FontSet)->Unit){
-    val s=host.settings
-    var saved by rememberSaveable {mutableStateOf(s.fonts().encode())}
-    val draft=remember(saved){FontSet.decode(saved)}
+@Composable fun FontStudio(host:MainActivity,active:List<Entry>,cancel:()->Unit,apply:()->Unit){
+    val s=LocalSession.current.draft
+    val draft=remember(s.fontSpec,s.face){s.fonts()}
     var screen by rememberSaveable {mutableIntStateOf(0)}
     var wall by rememberSaveable {mutableIntStateOf(s.today().takeUnless{it==-1}?:55)}
     var picker by remember {mutableStateOf<Part?>(null)}
@@ -55,10 +54,10 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
     }
     Column(Modifier.padding(horizontal=18.dp,vertical=10.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton(onClick=cancel){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Discard changes")}
+            IconButton(onClick=cancel){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
             Text("Font packs",fontSize=23.sp,fontWeight=FontWeight.SemiBold,
                 maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-            Button(onClick={apply(draft)},contentPadding=PaddingValues(horizontal=17.dp)){Text("Apply")}
+            Button(onClick=apply,contentPadding=PaddingValues(horizontal=17.dp)){Text("Apply")}
         }
         BoxWithConstraints(Modifier.weight(1f)){
             val compact=maxHeight<410.dp
@@ -98,7 +97,7 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
                     if(compact)preview()
                     Row(verticalAlignment=Alignment.CenterVertically){
                         Text(draft.packName,color=accent,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
-                        TextButton(onClick={saved=FontSet().encode()}){Text("Reset")}
+                        TextButton(onClick={s.applyFonts(FontSet())}){Text("Reset")}
                     }
                     packs.chunked(4).forEach { row->
                         Row(Modifier.fillMaxWidth().padding(bottom=7.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -106,7 +105,7 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
                                 val on=draft.packName==pack.name
                                 val shape=RoundedCornerShape(15.dp)
                                 Column(Modifier.weight(1f).clip(shape).background(if(on)accent else tile)
-                                    .selectable(on){saved=pack.fonts.copy(size=draft.size).encode()}
+                                    .selectable(on){s.applyFonts(pack.fonts.copy(size=draft.size))}
                                     .padding(horizontal=3.dp,vertical=9.dp),
                                     horizontalAlignment=Alignment.CenterHorizontally){
                                     val color=if(on)ink else Color.White
@@ -130,7 +129,7 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
                             Icon(Icons.Default.KeyboardArrowDown,null,Modifier.size(18.dp),tint=subtle)
                         }
                     }
-                    FilledTonalButton(onClick={saved=draft.unify().encode()},modifier=Modifier.fillMaxWidth()){
+                    FilledTonalButton(onClick={s.applyFonts(draft.unify())},modifier=Modifier.fillMaxWidth()){
                         Text("Use interface font everywhere")
                     }
                     Row(Modifier.fillMaxWidth().padding(top=15.dp)){
@@ -138,17 +137,17 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
                         Text("${draft.size}%",color=accent)
                     }
                     Slider(value=draft.size.toFloat(),onValueChange={
-                        saved=draft.copy(size=it.roundToInt()).encode()
+                        s.applyFonts(draft.copy(size=it.roundToInt()))
                         screen=1
                     },valueRange=80f..130f,steps=9,modifier=Modifier.semantics{contentDescription="App name size"})
-                    Note("Size is relative to your app list and favorites. Preview backgrounds stay here. Apply saves your fonts and size. Back discards edits.")
+                    Note("Size is relative to your app list and favorites. Preview backgrounds stay here. Apply saves all your edits.")
                 }
             }
         }
     }
     picker?.let {part->
         ChooseFace(part,draft.choice(part),{picker=null}){face->
-            saved=draft.withFace(part,face).encode()
+            s.applyFonts(draft.withFace(part,face))
             screen=when(part){Part.UI->2; Part.APPS->1; else->0}
             picker=null
         }
@@ -186,7 +185,7 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
 }
 
 @Composable private fun FontSample(host:MainActivity,apps:List<Entry>,screen:Int,wall:Int){
-    val s=host.settings
+    val s=LocalSession.current.draft
     val fonts=LocalFonts.current
     val now=remember{LocalDateTime.now()}
     val use24=s.hour==2 || (s.hour==0 && android.text.format.DateFormat.is24HourFormat(host))
@@ -210,7 +209,7 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
                         if(apps.isEmpty())LumaText("Calendar",face=fonts.apps,fontSize=fonts.labelSize(s.textSize).sp)
                         apps.forEach { app->
                             Row(Modifier.fillMaxWidth().height(47.dp),verticalAlignment=Alignment.CenterVertically){
-                                AppArt(host,host.settings,app,29.dp)
+                                AppArt(host,s,app,29.dp)
                                 LumaText(app.title,Modifier.weight(1f).padding(horizontal=12.dp),
                                     face=fonts.apps,fontSize=fonts.labelSize(s.textSize).sp,
                                     maxLines=1,overflow=TextOverflow.Ellipsis)

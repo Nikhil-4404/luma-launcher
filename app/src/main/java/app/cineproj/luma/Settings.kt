@@ -10,14 +10,16 @@ import kotlin.reflect.KProperty
 
 // Local looks can verify their photo version. A file from another device cannot.
 private val portable = setOf("drawerStart","drawerTransparency","homePins","pinLayout","pinX","pinY",
-    "pinSize","pinLabels","pinColumns","detailScale","posX","posY","scale","style","date","hour","hideStatus","hideRail",
+    "pinSize","pinLabels","pinText","pinColumns","dockShape","dockOpacity","detailScale","posX","posY","scale","style","date","hour","hideStatus","hideRail",
     "systemReveal","motion","homeGear","haptics","swipeUp","swipeDown","doubleTap","hold","autoText",
-    "delaySeconds","left","theme","wall","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves",
+    "delaySeconds","left","theme","wall","rotationHours","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves",
     "look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap",
-    "drawerNames","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign","showWeather",
+    "drawerNames","drawerGrid","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign","showWeather",
     "twoTone","railSize","railHeight","railOffset","railMarker","railZoom","flatIcons","iconLink","followColors","drawerBlur",
     "dockGap","gearSize","gearAlpha","drawerTools")
-private val keepWallpaper = setOf("wall","rotate","saves","dim")
+private val keepWallpaper = setOf("wall","rotate","rotationHours","saves","dim")
+private val localStyle = setOf("iconPack","iconChoices","pins","pinGroups")
+internal val editorKeys = (portable-keepWallpaper)+localStyle+setOf("timeTarget","timeAction")
 internal fun fileAppearanceKeys(image:Int?) =
     if(image==null || image < -1)portable-keepWallpaper else portable
 
@@ -27,6 +29,16 @@ class Settings(context: Context,source:Settings?=null) {
     private val options=linkedMapOf<String,Option<*>>()
     private var batch:android.content.SharedPreferences.Editor?=null
     private fun values()=options.mapValues {it.value.read()}
+    internal var beforeChange:(()->Unit)?=null
+    internal fun snapshot()=editorKeys.associateWith {options.getValue(it).read()}
+    internal fun loadDraft(values:Map<String,Any>){
+        check(draft)
+        values.forEach {(name,value)->options.getValue(name).assign(name,value)}
+    }
+    internal fun reset(keys:Set<String>){
+        check(draft && editorKeys.containsAll(keys))
+        loadDraft(keys.associateWith {options.getValue(it).default})
+    }
     val prefs = context.getSharedPreferences("home",Context.MODE_PRIVATE)
     init { if(!draft){
         val old=prefs.all
@@ -68,6 +80,7 @@ class Settings(context: Context,source:Settings?=null) {
         }
         private fun write(name:String,value:T) {
             if(state.value==value && (draft || prefs.contains(name)))return
+            beforeChange?.invoke()
             state.value=value
             if(draft)return
             val edit=batch ?: prefs.edit()
@@ -97,6 +110,10 @@ class Settings(context: Context,source:Settings?=null) {
     val favoriteHeight get()=if(pinY>=0) pinY else if(posY>.5f) 5 else 93
     var pinSize by Option(41)
     var pinLabels by Option(false)
+    var pinText by Option(false)
+    var dockShape by Option(0)
+    var dockOpacity by Option(-1)
+    var pinGroups by Option("{}")
     var pinColumns by Option(4)
     var lockArt by Option(AUTUMN_WALL)
     var lockPhotoVersion by Option(0)
@@ -107,7 +124,11 @@ class Settings(context: Context,source:Settings?=null) {
         lockX=50
         lockY=50
         lockZoom=100
+        lockBlur=0
+        lockBrightness=0
     }
+    var lockBlur by Option(0)
+    var lockBrightness by Option(0)
     var lockZoom by Option(100)
     var lockX by Option(50)
     var lockY by Option(50)
@@ -152,6 +173,7 @@ class Settings(context: Context,source:Settings?=null) {
     var dim by Option(14)
     var darkText by Option(false)
     var rotate by Option(false)
+    var rotationHours by Option(24)
     var photoVersion by Option(0)
     var icons by Option(true)
     var textSize by Option(16)
@@ -193,6 +215,7 @@ class Settings(context: Context,source:Settings?=null) {
     var iconLink by Option(false)
     var followColors by Option(false)
     var drawerBlur by Option(0)
+    var drawerGrid by Option(false)
     var dockGap by Option(14)
     var gearSize by Option(49)
     var gearAlpha by Option(86)
@@ -200,6 +223,7 @@ class Settings(context: Context,source:Settings?=null) {
     var iconPack by Option("")
     var iconChoices by Option("{}")
     var savedLooks by Option("{}")
+    var previousLook by Option("")
     init { initial=emptyMap<String,Any>() }
 
     fun applyFrom(other:Settings,keys:Set<String>){
@@ -210,9 +234,7 @@ class Settings(context: Context,source:Settings?=null) {
         finally {batch=null;edit.apply()}
     }
     fun applyLook(other:Settings,keepWall:Boolean){
-        val kept=if(keepWall)keepWallpaper else setOf("wall","rotate","saves")
-        applyFrom(other,(portable-kept)+setOf("iconPack","iconChoices","pins"))
-        if(!keepWall)rotate=false
+        applyFrom(other,if(keepWall)(portable-keepWallpaper)+localStyle else portable+localStyle)
     }
     fun color()=if(accentColor==0)themes[theme].accent else Color(accentColor)
     fun settingsColor()=safeTint(color())
@@ -271,6 +293,7 @@ class Settings(context: Context,source:Settings?=null) {
         require(keys.any {j.has(it)})
         val next=Settings(context,this)
         next.readAppearance(j)
+        rememberPrevious()
         applyFrom(next,keys)
         return "wall" in keys
     }
@@ -288,6 +311,9 @@ class Settings(context: Context,source:Settings?=null) {
         pinY=num("pinY",-1,-1,100)
         pinSize=num("pinSize",41,24,64)
         pinLabels=j.optBoolean("pinLabels",false)
+        pinText=j.optBoolean("pinText",false)
+        dockShape=num("dockShape",0,0,3)
+        dockOpacity=num("dockOpacity",-1,-1,100)
         pinColumns=num("pinColumns",4,2,6)
         posX=x
         posY=y
@@ -341,11 +367,13 @@ class Settings(context: Context,source:Settings?=null) {
         iconLink=j.optBoolean("iconLink",false)
         followColors=j.optBoolean("followColors",false)
         drawerBlur=num("drawerBlur",0,0,32)
+        drawerGrid=j.optBoolean("drawerGrid",false)
         dockGap=num("dockGap",14,0,40)
         gearSize=num("gearSize",49,39,64)
         gearAlpha=num("gearAlpha",86,0,100)
         drawerTools=num("drawerTools",0,0,2)
         rotate=j.optBoolean("rotate")
+        rotationHours=j.optInt("rotationHours",24).takeIf {it in rotationIntervals} ?: 24
         saves=compatibleStars(j.optString("saves"),catalog)
     }
 }

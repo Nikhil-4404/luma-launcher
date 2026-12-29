@@ -64,19 +64,24 @@ import kotlin.math.*
                         fg,weather=weather,failed=failed)
                 }
                 if(!movable && s.homePins && pinned.isNotEmpty()){
-                    val n=if(compact && s.pinLayout==1)2 else 4
+                    val n=if(compact && s.pinLayout==1)2 else if(s.pinText && s.pinLayout==0)3 else 4
+                    val columns=when(s.pinLayout){1->1;2->s.pinColumns;else->n}
+                    val gap=minOf(s.dockGap.dp,if(compact)12.dp else 23.dp)
+                    val nameWidth=((maxWidth-20.dp-gap*(columns-1))/columns).coerceIn(24.dp,126.dp)
                     var group by remember {mutableStateOf(IntSize.Zero)}
                     val side=if(compact)s.pinSize.coerceAtMost(44).dp else s.pinSize.dp
                     Box(Modifier.onSizeChanged {group=it}.absoluteOffset {
                         IntOffset(placed(s.pinX/100f,w,group.width,0,0),placed(s.favoriteHeight/100f,h,group.height,0,0))
                     }){
-                        if(s.dockGlass)Glass(host,s,Modifier.matchParentSize(),true)
-                        val columns=when(s.pinLayout){1->1;2->s.pinColumns;else->n}
+                        if(s.dockGlass)Glass(host,s,Modifier.matchParentSize(),true,s.dockOutline(),s.dockOpacity)
                         Column(Modifier.padding(if(s.dockGlass)10.dp else 1.dp),verticalArrangement=Arrangement.spacedBy(if(compact)6.dp else 17.dp)){
                             pinned.take(n).chunked(columns).forEach {apps->
-                                Row(horizontalArrangement=Arrangement.spacedBy(minOf(s.dockGap.dp,if(compact)12.dp else 23.dp))){
+                                Row(horizontalArrangement=Arrangement.spacedBy(gap)){
                                     apps.forEach {app->
-                                        if(s.pinLayout==1)Row(verticalAlignment=Alignment.CenterVertically){
+                                        if(s.pinText)LumaText(app.title,Modifier.widthIn(max=nameWidth).padding(vertical=4.dp),
+                                            color=if(s.appColor!=0)Color(s.appColor) else Color.White,face=fonts.apps,
+                                            fontSize=if(s.pinLayout==1)17.sp else 13.sp,maxLines=1,fit=true)
+                                        else if(s.pinLayout==1)Row(verticalAlignment=Alignment.CenterVertically){
                                             AppArt(host,s,app,side)
                                             if(s.pinLabels)LumaText(app.title,Modifier.padding(start=9.dp).widthIn(max=116.dp),color=Color.White,face=fonts.apps,fontSize=16.sp,maxLines=1,fit=true)
                                         }else Column(horizontalAlignment=Alignment.CenterHorizontally){
@@ -111,13 +116,14 @@ import kotlin.math.*
         }
     }
     if(large){
+        val session=if(s===LocalEditor.current)LocalSession.current else null
         val screen=LocalWindowInfo.current.containerSize
         if(screen.width<=0 || screen.height<=0)return
         Dialog(onDismissRequest={large=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
-            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+            Box(Modifier.fillMaxSize().editTouches(session),contentAlignment=Alignment.Center){
                 Box(Modifier.aspectRatio(screen.width.toFloat()/screen.height).clip(RoundedCornerShape(18.dp))){
                     CompositionLocalProvider(LocalFonts provides fonts){
-                        HomePreview(host,pinned,active,screen,null,weather,failed,s,movable)
+                        HomePreview(host,pinned,active,screen,null,weather,failed,s,movable || session!=null)
                     }
                 }
                 FilledTonalButton(onClick={large=false},modifier=Modifier.align(Alignment.TopEnd).padding(12.dp)){

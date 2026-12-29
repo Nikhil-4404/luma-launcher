@@ -6,7 +6,15 @@ internal const val PENDING_LOCK=-6
 
 internal fun lockSourceAfterCrop(id:Int,target:WallpaperTarget):Int?=when(target){
     WallpaperTarget.HOME,WallpaperTarget.PRIVATE -> null
-    WallpaperTarget.LOCK,WallpaperTarget.BOTH -> if(id==PENDING_LOCK)-3 else id
+    WallpaperTarget.LOCK,WallpaperTarget.BOTH -> if(id< -1)-3 else id
+}
+
+// Preserve the editor source when a Home slot shared by an older build is about to be replaced.
+internal fun lockCopy(id:Int,target:WallpaperTarget,rendered:Boolean,old:Int):Int?=when{
+    target==WallpaperTarget.BOTH || target==WallpaperTarget.LOCK -> id.takeIf {it< -1 && it!=-3}
+    old==CROPPED_HOME && rendered -> old
+    old==-2 && id==PICKED_PHOTO -> old
+    else -> null
 }
 
 internal fun temporaryArtwork(files:File,cache:File)=listOf(
