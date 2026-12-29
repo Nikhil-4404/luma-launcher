@@ -181,14 +181,19 @@ import org.json.JSONObject
                 val copy=s.looksJson()
                 copy.put(updated,copy.remove(old))
                 s.savedLooks=copy.toString()
+                if(s.dayStyle=="own:$old")s.dayStyle="own:$updated"
+                if(s.nightStyle=="own:$old")s.nightStyle="own:$updated"
             }
             editName=null
         }
     }
     deleting?.let {old->
         AlertDialog(onDismissRequest={deleting=null},title={Text("Delete $old?")},
-            text={Text("Your current Home screen will stay the same.")},confirmButton={
+            text={Text(if(s.scheduleMode!=0 && "own:$old" in listOf(s.dayStyle,s.nightStyle))
+                "Deleting this look will turn off Day & night. Your current Home will stay the same."
+                else "Your current Home screen will stay the same.")},confirmButton={
                 TextButton(onClick={
+                    if("own:$old" in listOf(s.dayStyle,s.nightStyle))s.scheduleMode=0
                     val copy=s.looksJson();copy.remove(old);s.savedLooks=copy.toString();deleting=null
                 }){Text("Delete")}
             },dismissButton={TextButton(onClick={deleting=null}){Text("Cancel")}})

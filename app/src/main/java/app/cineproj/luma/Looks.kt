@@ -24,6 +24,7 @@ fun hexColor(input:String):Int?=input.trim().removePrefix("#").takeIf {it.length
 fun hexLabel(c:Color)="#%06X".format(c.toArgb() and 0xffffff)
 
 val clockKeys=setOf("style","scale","detailScale","posX","posY","date","hour","dateFormat","dateAlign",
+    "showBattery","showAlarm","showGreeting",
     "showWeather","clockColor","autoText","darkText","twoTone","clockGlass","glassBlur","glassAlpha","clockShadow","fontSpec")
 val iconKeys=setOf("iconMode","iconShape","iconColor","drawerIconSize","drawerNames","iconChoices","iconPack",
     "icons","pinSize","iconLink","flatIcons","iconGap","dockGap","dockGlass","glassBlur","glassAlpha")

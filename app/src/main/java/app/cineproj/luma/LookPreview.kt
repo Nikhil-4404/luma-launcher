@@ -75,17 +75,19 @@ import kotlin.math.*
                     }){
                         if(s.dockGlass)Glass(host,s,Modifier.matchParentSize(),true,s.dockOutline(),s.dockOpacity)
                         Column(Modifier.padding(if(s.dockGlass)10.dp else 1.dp),verticalArrangement=Arrangement.spacedBy(if(compact)6.dp else 17.dp)){
-                            pinned.take(n).chunked(columns).forEach {apps->
+                            val groups=s.groups()
+                            val tiles=remember(groups,pinned){groups.tiles(pinned,0)}
+                            tiles.take(n).chunked(columns).forEach {apps->
                                 Row(horizontalArrangement=Arrangement.spacedBy(gap)){
                                     apps.forEach {app->
-                                        if(s.pinText)LumaText(app.title,Modifier.widthIn(max=nameWidth).padding(vertical=4.dp),
+                                        if(s.pinText)LumaText(app.textLabel,Modifier.widthIn(max=nameWidth).padding(vertical=4.dp),
                                             color=if(s.appColor!=0)Color(s.appColor) else Color.White,face=fonts.apps,
                                             fontSize=if(s.pinLayout==1)17.sp else 13.sp,maxLines=1,fit=true)
                                         else if(s.pinLayout==1)Row(verticalAlignment=Alignment.CenterVertically){
-                                            AppArt(host,s,app,side)
+                                            FavoriteArt(host,s,app,side)
                                             if(s.pinLabels)LumaText(app.title,Modifier.padding(start=9.dp).widthIn(max=116.dp),color=Color.White,face=fonts.apps,fontSize=16.sp,maxLines=1,fit=true)
                                         }else Column(horizontalAlignment=Alignment.CenterHorizontally){
-                                            AppArt(host,s,app,side)
+                                            FavoriteArt(host,s,app,side)
                                             if(s.pinLabels)LumaText(app.title,Modifier.width(side),fontSize=10.sp,maxLines=1,fit=true,color=Color.White)
                                         }
                                     }

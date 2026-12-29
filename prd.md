@@ -4,6 +4,8 @@ Luma is a personal launcher for someone who wants their wallpaper and clock in v
 
 ## Personal build 0.9
 
+- Offer optional weather, a daily agenda and compact clock details. Keep app suggestions private and opt-in. Let people organize favorites in folders, assign gestures and switch visual styles on a schedule without rearranging apps.
+
 - Make it safe to try a new arrangement. Preview multiple changes together, undo a mistake and keep favorite apps, personal icons and wallpaper destinations under the owner's control.
 
 - Keep Home usable without authentication. Let the owner protect settings and hidden app management independently, omit calendar titles and remove private wallpaper files without changing the Android wallpaper.

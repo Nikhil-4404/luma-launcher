@@ -3,7 +3,6 @@ package app.cineproj.luma
 import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
-import android.provider.CalendarContract
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -52,7 +51,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 data class Placement(val x:Float,val y:Float,val scale:Int)
 fun Settings.placement()=Placement(posX,posY,scale)
 
-enum class Page { PRIVACY, STYLES, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, DRAWER, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT }
+enum class Page { PRIVACY, STYLES, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, DRAWER, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT, AGENDA, SCHEDULE }
 val ink=Color(0xff111318)
 val tile=Color(0xff21242a)
 val subtle=Color(0xffbfc1c7)
@@ -69,22 +68,17 @@ val warm=Color(0xffffc08c)
     val s=host.settings
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    val conceal=s.concealEvent
-    var next by remember(s.event,conceal,host.resume) { mutableStateOf<String?>(null) }
+    val agenda=rememberAgenda(host,now)
+    val next=remember(agenda,now,s.hour){
+        nextLabel(agenda.items.orEmpty(),now,s.hour==2 || s.hour==0 && android.text.format.DateFormat.is24HourFormat(host))
+    }
     var weather by remember(s.city) { mutableStateOf<Forecast?>(null) }
     var weatherError by remember(s.city) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     val city=if(s.showWeather)s.city else ""
-    val calendar=s.event
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED){
             while(isActive){now=LocalDateTime.now();delay(60050L-System.currentTimeMillis()%60000)}
-        }
-    }
-    LaunchedEffect(calendar,conceal,host.resume,lifecycle,now.toLocalDate(),now.hour,now.minute/5){
-        if(!calendar)next=null
-        else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
-            next=withContext(Dispatchers.IO){runCatching{host.nextEvent(conceal)}.getOrNull()}
         }
     }
     val forecasts=(host.application as LumaApplication).forecasts
@@ -169,6 +163,11 @@ val warm=Color(0xffffc08c)
             0 -> choose('★')
             1 -> choose('?')
             2 -> go(Page.MENU)
+            10 -> go(Page.AGENDA)
+            11 -> go(Page.WEATHER)
+            12 -> go(Page.WATCH)
+            13 -> if(!host.openVisibleShortcut(Intent(AlarmClock.ACTION_SHOW_ALARMS)))host.message("No available alarm app")
+            14 -> if(s.hideRail)rail=!rail else choose(currentDirectory.letters.first{it!='★'})
         }
     }
     fun back(){
@@ -181,7 +180,7 @@ val warm=Color(0xffffc08c)
         when(page){
             Page.HOME -> clear()
             Page.INTRO -> {s.welcome=false;go(Page.HOME)}
-            Page.WEATHER,Page.WATCH -> go(Page.HOME)
+            Page.WEATHER,Page.WATCH,Page.AGENDA -> go(Page.HOME)
             Page.APP -> {picked=null;go(Page.HOME)}
             Page.THEME -> page=Page.LOOKS
             Page.POSITION -> go(Page.CLOCK)
@@ -190,6 +189,7 @@ val warm=Color(0xffffc08c)
     }
     val wall=s.today(now)
     val sync=host.wallpaperSync
+    if(home && !browsing && s.scheduleMode!=0 && !sync.busy)ScheduledAppearance(host,now)
     LaunchedEffect(wall,host.resume,sync.busy,s.linkedHomeId){
         if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))sync.refresh(wall)
     }
@@ -257,34 +257,38 @@ val warm=Color(0xffffc08c)
                         onLongClick={gesture(s.hold)},
                         onDoubleClick=if(s.doubleTap!=3)({gesture(s.doubleTap)}) else null,
                         onClick={if(!s.hideRail)choose('?')else rail=!rail})
-                    .pointerInput(s.swipeUp,s.swipeDown,s.systemReveal,s.hideStatus,travel){
+                    .pointerInput(s.swipeUp,s.swipeDown,s.swipeLeft,s.swipeRight,s.systemReveal,s.hideStatus,travel){
                         val velocity=VelocityTracker()
                         var vertical=0f
+                        var horizontal=0f
                         var top=false
-                        detectVerticalDragGestures(onDragStart={
+                        detectDragGestures(onDragStart={
                             velocity.resetTracking()
-                            vertical=0f;top=it.y<56.dp.toPx() && s.hideStatus && !s.systemReveal
+                            vertical=0f;horizontal=0f
+                            top=it.y<56.dp.toPx() && s.hideStatus && !s.systemReveal
                         },onDragEnd={
                             val threshold=42.dp.toPx()
-                            if(vertical>threshold){
+                            if(abs(horizontal)>abs(vertical)){
+                                if(abs(horizontal)>threshold)gesture(if(horizontal<0)s.swipeLeft else s.swipeRight)
+                            }else if(vertical>threshold){
                                 if(top){timerReveal++;host.bars(false,darkStatus)}
                                 else gesture(s.swipeDown)
-                            }
-                            if(s.swipeUp==0){
+                            }else if(s.swipeUp==0){
                                 if(shouldOpen(-vertical/density,-velocity.calculateVelocity().y/density))gesture(0)
                             }else if(vertical< -threshold)gesture(s.swipeUp)
                             reveal.release()
                         },onDragCancel={reveal.release()}){change,distance->
                             change.consume()
                             velocity.addPosition(change.uptimeMillis,change.position)
-                            vertical+=distance
-                            if(s.swipeUp==0 && (vertical<0 || reveal.tracking)){
+                            horizontal+=distance.x
+                            vertical+=distance.y
+                            if(s.swipeUp==0 && (vertical< -abs(horizontal) || reveal.tracking)){
                                 if(!reveal.tracking){
                                     searching=false
                                     query=""
                                     state.requestScrollToItem(0)
                                 }
-                                reveal.move(drawerFraction(-vertical,travel))
+                                reveal.move(if(abs(horizontal)>abs(vertical))0f else drawerFraction(-vertical,travel))
                             }
                         }
                     }.semantics {contentDescription="Luma home"
@@ -305,7 +309,7 @@ val warm=Color(0xffffc08c)
             if(!hidden){
                 Box(foreground){
                     HomeClock(host,now,next,weather,weatherError,showRail,darkText,placement,edit,
-                        {draft=it},{tools=false},{go(Page.CLOCK)},{go(Page.WEATHER)}){
+                        {draft=it},{tools=false},{go(Page.CLOCK)},{go(Page.WEATHER)},onAgenda={go(Page.AGENDA)}){
                         when(s.timeAction){
                             2 -> go(Page.WATCH)
                             4 -> Unit
@@ -365,7 +369,7 @@ val warm=Color(0xffffc08c)
                     }.using(null)
                 },modifier=Modifier.fillMaxSize(),label="Customize"){p->
                     if(p!=Page.HOME){
-                        CompositionLocalProvider(LocalSystemLight provides (if(displayWall==-1)wall to systemLight else null)){
+                        CompositionLocalProvider(LocalAgenda provides agenda,LocalSystemLight provides (if(displayWall==-1)wall to systemLight else null)){
                             if(p.editable){
                                 val session=remember {editor}
                                 if(session!=null)EditorPanel(host,p,active,session,weather,weatherError,::back,::fromEditor,
@@ -405,7 +409,8 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
 @Composable fun HomeClock(host:MainActivity,now:LocalDateTime,event:String?,weather:Forecast?,failed:Boolean,
                        visibleRail:Boolean,dark:Boolean,placement:Placement,edit:Boolean,
                        move:(Placement)->Unit,hideTools:()->Unit,onStyle:()->Unit,onForecast:()->Unit,
-                       preview:Boolean=false,s:Settings=host.settings,onBounds:((Rect)->Unit)?=null,onTime:()->Unit){
+                       preview:Boolean=false,s:Settings=host.settings,onBounds:((Rect)->Unit)?=null,
+                       onAgenda:()->Unit={},onTime:()->Unit){
     val density=LocalDensity.current
     val current by rememberUpdatedState(placement)
     val fg=s.inkColor(if(dark)Color(0xff111216) else Color.White)
@@ -440,14 +445,14 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
             IntOffset(x,placed(placement.y,h,item.height,0,0))
         }.widthIn(max=cap).heightIn(max=maxHeight).onSizeChanged {item=it}.then(adjust)
             .then(if(onBounds==null)Modifier else Modifier.onGloballyPositioned {onBounds(it.boundsInRoot())})){
-            ClockBlock(host,s,now,size,fg,event,weather,failed,edit || preview,preview,onStyle,onForecast,onTime)
+            ClockBlock(host,s,now,size,fg,event,weather,failed,edit || preview,preview,onStyle,onForecast,onTime,onAgenda)
         }
     }
 }
 
 @Composable fun ClockBlock(host:MainActivity,s:Settings,now:LocalDateTime,size:Float,fg:Color,
         event:String?=null,weather:Forecast?=null,failed:Boolean=false,edit:Boolean=true,preview:Boolean=true,
-        onStyle:()->Unit={},onForecast:()->Unit={},onTime:()->Unit={}){
+        onStyle:()->Unit={},onForecast:()->Unit={},onTime:()->Unit={},onAgenda:()->Unit={}){
     val use24=s.hour==2 || (s.hour==0 && android.text.format.DateFormat.is24HourFormat(host))
     val time=now.format(DateTimeFormatter.ofPattern(if(use24)"HH:mm" else "h:mm"))
     val date=now.format(DateTimeFormatter.ofPattern(if(s.style==18)"d MMM" else datePatterns[s.dateFormat]))
@@ -462,12 +467,14 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
     val degrees=weather?.let{"${it.degrees}°"} ?: if(sample)"24°" else if(failed)"Retry" else "…"
     val condition=if(sample)WeatherCondition.SUN else weather?.condition
     val weatherTap=if(edit)Modifier else Modifier.clickable(onClick=onForecast)
-    val dateTap=if(edit)Modifier else Modifier.clickable{host.calendarView()}
+    val dateTap=if(edit)Modifier else Modifier.clickable{if(s.event)onAgenda() else host.calendarView()}
+    val smart=smartLine(host,s,now,use24)
     Box {
         if(s.clockGlass)Glass(host,s,Modifier.matchParentSize(),preview)
         Row(Modifier.padding(horizontal=if(s.clockGlass)20.dp else 4.dp,vertical=if(s.clockGlass)12.dp else 4.dp),
             verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f,fill=false),horizontalAlignment=alignment){
+                if(s.showGreeting)LumaText(greeting(now.hour),style=infoStyle,maxLines=1,fit=true)
                 ClockText(s.style,time,now.dayOfWeek.name.take(3),size,fg,
                     if(edit)Modifier else Modifier.combinedClickable(onClickLabel="Time shortcut",onLongClickLabel="Clock settings",
                         onLongClick=onStyle,onClick=onTime),shadow,custom=s.fonts().clock,twoTone=s.twoTone)
@@ -487,6 +494,7 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
                         }
                     }
                 }
+                if(smart.isNotEmpty())LumaText(smart,style=infoStyle,maxLines=1,fit=true,overflow=TextOverflow.Ellipsis)
                 if(s.event && event!=null)LumaText(event,style=infoStyle,maxLines=1,overflow=TextOverflow.Ellipsis,
                     modifier=dateTap.padding(vertical=4.dp))
             }
@@ -502,8 +510,9 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
     }
 }
 
-fun MainActivity.calendarView(){
-    val agenda=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+System.currentTimeMillis()))
+fun MainActivity.calendarView(day:LocalDate=LocalDate.now()){
+    val instant=day.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val agenda=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+instant))
     if(!openVisibleShortcut(agenda))message("No available calendar app")
 }
 

@@ -28,9 +28,6 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import kotlin.math.ceil
 import kotlin.math.roundToInt
-import org.json.JSONObject
-
-internal val favoriteGroups=listOf("All","Work","Social","Entertainment")
 
 internal fun Settings.dockOutline():Shape=when(dockShape){
     1->RoundedCornerShape(12.dp)
@@ -42,11 +39,6 @@ internal fun Settings.dockOutline():Shape=when(dockShape){
 internal fun visibleGroups(apps:List<Entry>,groups:Map<String,Int>)=
     listOf(0)+apps.mapNotNull {groups[it.id]}.distinct().sorted()
 
-@Composable internal fun Settings.groups():Map<String,Int> = remember(pinGroups){
-    val groups=runCatching {JSONObject(pinGroups)}.getOrElse {JSONObject()}
-    groups.keys().asSequence().associateWith {groups.optInt(it,0)}.filterValues {it in 1..3}
-}
-
 internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):List<String>{
     if(from !in visible.indices || to !in visible.indices || from==to)return all
     val ordered=visible.toMutableList().apply {add(to,removeAt(from))}
@@ -55,10 +47,10 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
     return all.map {if(it in shown)ordered[i++] else it}
 }
 
-@Composable internal fun FavoriteGroupPicker(label:String,group:Int,options:List<Int>,choose:(Int)->Unit){
+@Composable internal fun FavoriteGroupPicker(label:String,groups:FavoriteGroups,group:Int,options:List<Int>,choose:(Int)->Unit){
     var open by remember {mutableStateOf(false)}
     Box{
-        val title=if(group==0 && label.isNotEmpty())"Group" else favoriteGroups[group]
+        val title=if(group==0 && label.isNotEmpty())"Group" else groups.items[group].name
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable {open=true}.semantics {
             contentDescription=if(label.isEmpty())"Filter favorites" else "Group for $label"
         },verticalAlignment=Alignment.CenterVertically){
@@ -70,26 +62,30 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
         }
         DropdownMenu(expanded=open,onDismissRequest={open=false}){
             options.forEach {index->
-                val name=if(index==0 && label.isNotEmpty())"No group" else favoriteGroups[index]
-                DropdownMenuItem(text={Text(name)},onClick={choose(index);open=false})
+                val name=if(index==0 && label.isNotEmpty())"No group" else groups.items[index].name
+                DropdownMenuItem(text={Text(name)},onClick={choose(index);open=false},
+                    trailingIcon=if(groups.items[index].folder)({Text("Folder")}) else null)
             }
         }
     }
 }
 
-@Composable private fun Shortcut(host:MainActivity,s:Settings,app:Entry,side:Dp,labels:Boolean,
+@Composable private fun Shortcut(host:MainActivity,s:Settings,app:FavoriteTile,side:Dp,labels:Boolean,
                                modifier:Modifier,press:()->Unit,hold:()->Unit){
     val horizontal=s.pinLayout==1 && labels
     val touch=remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val scale by animateFloatAsState(if(pressed).92f else 1f,
         tween(motionMs(LocalMotion.current,if(pressed)80 else 150)),label="Shortcut")
+    val folder=app.folder!=0
     val click=modifier.graphicsLayer{scaleX=scale;scaleY=scale}.clip(RoundedCornerShape(16.dp))
         .combinedClickable(interactionSource=touch,indication=LocalIndication.current,onClick=press,
-            onLongClick=hold,onLongClickLabel="App options")
+            onClickLabel=if(folder)"Open folder" else null,onLongClick=if(folder)null else hold,
+            onLongClickLabel=if(folder)null else "App options")
         .semantics(mergeDescendants=true){if(!labels)contentDescription=app.title}
     @Composable fun title(){
-        LumaText(app.title,color=if(s.appColor!=0)Color(s.appColor) else Color.White,face=LocalFonts.current.apps,
+        LumaText(if(s.pinText)app.textLabel else app.title,
+            color=if(s.appColor!=0)Color(s.appColor) else Color.White,face=LocalFonts.current.apps,
             fontSize=LocalFonts.current.labelSize(if(horizontal)17 else 12).sp,lineHeight=1.18.em,maxLines=1,fit=true,
             overflow=TextOverflow.Ellipsis,textAlign=if(horizontal)TextAlign.Start else TextAlign.Center,
             style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),5f)),
@@ -97,11 +93,11 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
     }
     if(s.pinText)Box(click.padding(horizontal=5.dp),contentAlignment=Alignment.Center){ title() }
     else if(horizontal)Row(click.padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-        AppArt(host,s,app,side)
+        FavoriteArt(host,s,app,side)
         Spacer(Modifier.width(14.dp))
         title()
     }else Column(click,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        AppArt(host,s,app,side)
+        FavoriteArt(host,s,app,side)
         if(labels)title()
     }
 }
@@ -113,9 +109,19 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
                              movable:Boolean=false,onBounds:((Rect)->Unit)?=null) {
     if(apps.isEmpty())return
     val groups=s.groups()
-    val options=remember(apps,groups){visibleGroups(apps,groups)}
+    val options=remember(apps,groups){visibleGroups(apps,groups.members).filterNot {groups.items[it].folder}}
     var selected by remember(options){mutableIntStateOf(0)}
-    val shown=remember(apps,groups,selected){if(selected==0)apps else apps.filter {groups[it.id]==selected}}
+    val shown=remember(apps,groups,selected){groups.tiles(apps,selected)}
+    var open by remember(shown,host.epoch){mutableStateOf<FavoriteTile?>(null)}
+    open?.let {folder->
+        AlertDialog(onDismissRequest={open=null},title={Text(folder.title)},text={
+            LazyColumn(Modifier.heightIn(max=425.dp)){
+                items(folder.apps,key={it.id}){app->
+                    AppItem(host,app,{open=null;launch(app)},{open=null;hold(app)})
+                }
+            }
+        },confirmButton={TextButton(onClick={open=null}){Text("Close")}})
+    }
     val groupBar=if(options.size>1)48.dp else 0.dp
     val reserveRail=rail && !s.hideRail
     val previewSpace=if(!host.defaultHome)64.dp else 0.dp
@@ -155,13 +161,14 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
         if(s.dockGlass)Glass(host,s,Modifier.matchParentSize(),onBounds!=null,shape,s.dockOpacity)
         if(groupBar>0.dp)Box(Modifier.fillMaxWidth().padding(glass).height(groupBar)
             .background(Color.Black.copy(.48f),CircleShape).padding(horizontal=14.dp),contentAlignment=Alignment.Center){
-            FavoriteGroupPicker("",selected,options){selected=it}
+            FavoriteGroupPicker("",groups,selected,options){selected=it}
         }
         val inside=Modifier.fillMaxSize().padding(glass).padding(top=groupBar)
-        @Composable fun cell(app:Entry){
+        @Composable fun cell(app:FavoriteTile){
             val iconSize=if(s.pinLayout==2)minOf(side,(width-glass*2)/columns-5.dp) else side
             Shortcut(host,s,app,iconSize.coerceAtLeast(16.dp),labels,Modifier.size(itemWidth,itemHeight),
-                {launch(app)},{hold(app)})
+                {if(app.folder==0)launch(app.apps.first()) else if(onBounds==null)open=app},
+                {hold(app.apps.first())})
         }
         when(s.pinLayout){
             1->LazyColumn(inside,horizontalAlignment=Alignment.CenterHorizontally){items(shown,key={it.id}){cell(it)}}
@@ -194,6 +201,7 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
     val s=LocalEditor.current ?: host.settings
     val selected=remember(active,s.pins){matching(active,'★',"",s.pinned)}
     Action("Choose apps",if(selected.size==1)"1 favorite" else "${selected.size} favorites"){go(Page.ADD_PINS)}
+    FolderSettings(s,selected)
     if(s.homePins){
         Group("Home layout")
         Options(listOf("Horizontal","Vertical","Grid"),s.pinLayout){s.pinLayout=it}
@@ -214,7 +222,7 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
         Note("Auto places favorites opposite the clock. Swipe through longer lists to reach more apps.")
     }
     Group("Favorite order")
-    if(selected.isNotEmpty())Note("Drag the handle to reorder. Tap a name to assign a group. Use the filter on Home to switch groups.")
+    if(selected.isNotEmpty())Note("Drag to reorder. Tap a name to assign a folder or group. A folder takes its first app’s position.")
 }
 
 @Composable fun PinPicker(host:MainActivity,active:List<Entry>){

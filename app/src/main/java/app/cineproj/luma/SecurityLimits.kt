@@ -37,4 +37,4 @@ internal fun filterXml(bytes:ByteArray):String{
 }
 
 internal fun eventColumns(conceal:Boolean)=
-    if(conceal)arrayOf("begin","allDay") else arrayOf("begin","allDay","title")
+    if(conceal)arrayOf("begin","allDay","end") else arrayOf("begin","allDay","end","title")

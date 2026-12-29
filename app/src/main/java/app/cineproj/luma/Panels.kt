@@ -175,6 +175,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
         Page.PRIVACY->"Privacy & security"
         Page.HIDDEN->"Hidden apps"
         Page.DETAILS->"At a glance"
+        Page.AGENDA->"Agenda"
+        Page.SCHEDULE->"Day & night"
         Page.WEATHER->"Weather"
         Page.ABOUT->"About Luma"
         else->""
@@ -190,7 +192,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
             key(page){
                 if(page==Page.LOCK)LockEditor(host,back){go(Page.HOME)}
                 else Column(Modifier.padding(horizontal=18.dp,vertical=10.dp)){
-                    PanelHeader(page,title,back,true){go(Page.HOME)}
+                    if(page!=Page.SCHEDULE)PanelHeader(page,title,back,true){go(Page.HOME)}
+                    else StudioTop(title,back,null)
                     if(page==Page.WALLS || page==Page.LOOKS)Gallery(host,page,preview,go)
                     else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom=16.dp)){
                         when(page){
@@ -207,8 +210,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
                                 Action("Preview Luma"){s.welcome=false;go(Page.HOME)}
                             }
                             Page.WATCH->Stopwatch()
+                            Page.AGENDA->AgendaSection(host)
+                            Page.SCHEDULE->SchedulePanel(host){go(Page.HOME)}
 
-                            Page.DETAILS, Page.WEATHER->Details(host,weather,failed,retry)
+                            Page.DETAILS->Details(host,weather,failed,retry)
+                            Page.WEATHER->WeatherPanel(host,weather,failed,retry,forecastFirst=true)
                             Page.THEME->ThemePreview(host,candidate){go(Page.HOME)}
                             Page.APP->if(picked!=null)AppOptions(host,picked,back)
                             Page.PRIVACY->PrivacyPanel(host){go(Page.HOME)}
@@ -371,7 +377,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
         s.pins=(if(pinned)s.pinned-id else s.pinned+id).joinToString("|");back()
     }
     Action("Hide from Luma","Find hidden apps under Customize. This does not lock the app."){
-        val hide={s.hidden=(s.blocked+id).joinToString("|");back()}
+        val hide={s.hideApp(id);back()}
         if(s.lockHidden)host.access.authenticate("Hide app in Luma",hide) else hide()
     }
     Action("Android app info"){host.start(entry,true)}
@@ -434,10 +440,8 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
                         }
                     },contentAlignment=Alignment.Center){Icon(Icons.Default.Menu,null,tint=subtle)}
                 Box(Modifier.weight(1f)){
-                    FavoriteGroupPicker(e.title,groups[e.id] ?: 0,favoriteGroups.indices.toList()){choice->
-                        val changed=JSONObject(groups)
-                        if(choice==0)changed.remove(e.id) else changed.put(e.id,choice)
-                        s.pinGroups=changed.toString()
+                    FavoriteGroupPicker(e.title,groups,groups.members[e.id] ?: 0,groups.items.indices.toList()){choice->
+                        s.pinGroups=groups.assign(e.id,choice).encode()
                     }
                 }
                 IconButton(enabled=i>0,onClick={move(i-1)}){Icon(Icons.Default.KeyboardArrowUp,"Move up")}
@@ -454,30 +458,35 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
 }
 @Composable fun Details(host:MainActivity,weather:Forecast?,failed:Boolean,retry:()->Unit){
     val s=host.settings
-    var city by remember{mutableStateOf(s.city)}
     Toggle("Show date",s.date){s.date=it}
-    Toggle("Next calendar event",s.event&&host.hasCalendar()){host.calendar(it)}
-    CalendarPrivacy(s)
+    AgendaSection(host)
     Group("Weather")
+    WeatherPanel(host,weather,failed,retry)
+}
+@Composable private fun WeatherPanel(host:MainActivity,weather:Forecast?,failed:Boolean,retry:()->Unit,forecastFirst:Boolean=false){
+    val s=host.settings
+    var city by remember(s.city){mutableStateOf(s.city)}
+    val active=s.showWeather && s.city.isNotBlank()
+    val refresh=active && s.city==city.trim()
+    if(active && weather!=null && forecastFirst)WeatherOutlook(weather)
+    if(active && weather==null)Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
     Note("Enter a city to show °C beside your clock. Luma sends the city name and its coordinates to Open-Meteo. No GPS access.")
-    OutlinedTextField(city,{city=it.take(100)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),visualTransformation=inputNumbers(),label={LumaText("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    if(city.isNotBlank())Primary(if(s.city==city.trim()) "Refresh forecast" else "Show weather"){
-        if(s.city==city.trim())retry() else s.city=city.trim();s.showWeather=true
+    OutlinedTextField(city,{city=it.take(100)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),
+        visualTransformation=inputNumbers(),label={LumaText("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    if(city.isNotBlank())Primary(if(refresh) "Refresh forecast" else "Show weather"){
+        if(refresh)retry() else {
+            s.city=city.trim()
+            s.showWeather=true
+        }
     }
-    if(s.city.isNotBlank()){
-        if(weather!=null){
-            Group(weather.city+"   "+weather.degrees+"°C")
-            weather.condition?.let { Note(it.label) }
-            weather.days.forEach { Note(it) }
-        }else Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
-        Action("Turn off weather"){s.city="";city=""}
-    }
+    if(s.city.isNotBlank())Action("Turn off weather"){s.city="";s.showWeather=false;city=""}
+    if(active && weather!=null && !forecastFirst)WeatherOutlook(weather)
     Action("Weather data by Open-Meteo","City data from GeoNames · Open provider website"){
         host.open(Intent(Intent.ACTION_VIEW,Uri.parse("https://open-meteo.com/")))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.3 · Personal build")
+    Group("Luma 0.9.4 · Personal build")
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

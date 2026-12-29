@@ -130,17 +130,19 @@ val timeNames=listOf("Alarms","Clock app","Stopwatch","Choose an app","Do nothin
     }
 }
 
-private val gestureNames=listOf("Apps","Search","Customize","Off")
+private val gestureNames=mapOf(0 to "Apps",1 to "Search",2 to "Customize",14 to "Alphabet",
+    10 to "Agenda",11 to "Weather",12 to "Stopwatch",13 to "Alarms",3 to "Off")
 
 @Composable fun GestureControls(s:Settings){
     Group("Home gestures")
     listOf("Swipe up" to s::swipeUp, "Swipe down" to s::swipeDown,
+        "Swipe left" to s::swipeLeft, "Swipe right" to s::swipeRight,
         "Double tap" to s::doubleTap, "Hold" to s::hold).forEach { (name,setting)->
         var expanded by remember {mutableStateOf(false)}
         Box {
             Action(name,gestureNames.getOrElse(setting.get()){"Off"}){expanded=true}
             DropdownMenu(expanded,{expanded=false}){
-                gestureNames.forEachIndexed { action,label->
+                gestureNames.forEach { (action,label)->
                     DropdownMenuItem(text={LumaText(label)},onClick={
                         setting.set(action)
                         expanded=false
@@ -149,7 +151,7 @@ private val gestureNames=listOf("Apps","Search","Customize","Off")
             }
         }
     }
-    Note("For notifications or Quick Settings, swipe down from the top edge. If the status bar is hidden, swipe again.")
+    Note("Use gestures on blank wallpaper. Start sideways swipes away from the edges. For notifications or Quick Settings, swipe down from the top edge. If the status bar is hidden, swipe again.")
     Group("Touch feedback")
     Options(listOf("Off","Light","Tick","Firm"),s.haptics){s.haptics=it}
     Note("Feedback follows your phone’s vibration settings.")

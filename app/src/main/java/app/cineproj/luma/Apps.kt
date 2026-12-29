@@ -151,6 +151,11 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 private val appShape=RoundedCornerShape(16.dp)
 private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1f,2f),6f))
 
+@Composable private fun AppHeading(label:String){
+    LumaText(label,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold,style=rowTextStyle,
+        modifier=Modifier.fillMaxWidth().padding(start=8.dp,top=9.dp,bottom=4.dp).semantics { heading() })
+}
+
 @Composable fun AppItem(host:MainActivity,entry:Entry,press:()->Unit,hold:()->Unit,inDrawer:Boolean=false,
                         s:Settings=host.settings,extra:@Composable ()->Unit={}){
     val fonts=LocalFonts.current
@@ -202,8 +207,16 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     query:String,search:(String)->Unit,openSearch:()->Unit,close:()->Unit,
     launch:(Entry)->Unit,hold:(Entry)->Unit,menu:()->Unit,s:Settings=host.settings,preview:Boolean=false
 ){
-    val results=remember(active,query,searching){
-        if(searching)matching(active,'?',query,emptyList()) else emptyList()
+    val frequent=if(searching && query.isBlank() && s.frequentApps){
+        val counts=s.launchCounts
+        remember(active,counts){frequentResults(active,counts)}
+    }else emptyList()
+    val results=remember(active,query,searching,frequent){
+        when {
+            !searching -> emptyList()
+            frequent.isNotEmpty() -> active.filterNot {it in frequent}
+            else -> matching(active,'?',query,emptyList())
+        }
     }
     val density=LocalDensity.current
     val resultRows=remember(results,s.drawerGrid){if(s.drawerGrid)results.chunked(DRAWER_COLUMNS) else emptyList()}
@@ -244,7 +257,7 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
                 OutlinedTextField(query,search,textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),visualTransformation=inputNumbers(),placeholder={LumaText("Search apps")},modifier=Modifier.weight(1f).focusRequester(focus),
                     shape=RoundedCornerShape(24.dp),singleLine=true,
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                    keyboardActions=KeyboardActions(onSearch={results.firstOrNull()?.let(launch)}))
+                    keyboardActions=KeyboardActions(onSearch={(frequent.firstOrNull() ?: results.firstOrNull())?.let(launch)}))
                 LaunchedEffect(Unit){focus.requestFocus()}
                 IconButton(onClick=menu){ Icon(Icons.Default.Settings,"Luma settings") }
             }
@@ -265,20 +278,24 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
                         preview && active.isEmpty() -> item { Note("No visible apps") }
                         !host.loaded -> item { CircularProgressIndicator(Modifier.padding(20.dp)) }
                         host.catalogError && active.isEmpty() -> item { TextButton(onClick=host::reload){LumaText("Couldn't read apps · Retry")} }
-                        searching && results.isEmpty() -> item {Note("No matches")}
-                        searching && s.drawerGrid -> items(resultRows,key={it.first().id}){GridLine(host,s,it,launch,hold)}
-                        searching -> items(results,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s) }
+                        searching && results.isEmpty() && frequent.isEmpty() -> item {Note("No matches")}
+                        searching -> {
+                            if(frequent.isNotEmpty()){
+                                item("frequentTitle"){AppHeading("Frequently used")}
+                                if(s.drawerGrid)item("frequentRow"){GridLine(host,s,frequent,launch,hold)}
+                                else items(frequent,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s) }
+                                if(results.isNotEmpty())item("otherTitle"){AppHeading("More apps")}
+                            }
+                            if(s.drawerGrid)items(resultRows,key={it.first().id}){GridLine(host,s,it,launch,hold)}
+                            else items(results,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s) }
+                        }
                         directory.rows.isEmpty()->item{Note("No visible apps")}
                         else -> items(directory.rows,key={it.id},contentType={if(it.app!=null || it.tiles!=null)"app" else "heading"}) { row ->
                             val app=row.app
                             if(row.tiles!=null)GridLine(host,s,row.tiles,launch,hold)
                             else if(app!=null)AppItem(host,app,{launch(app)},{hold(app)},true,s)
                             else if(row.hint)Note("Hold an app to add a favorite.")
-                            else LumaText(if(row.group=='★')"Favorites" else row.group.toString(),
-                                color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold,
-                                style=rowTextStyle,
-                                modifier=Modifier.fillMaxWidth().padding(start=8.dp,top=9.dp,bottom=4.dp)
-                                    .semantics { heading() })
+                            else AppHeading(if(row.group=='★')"Favorites" else row.group.toString())
                         }
                     }
                     if(!preview && host.catalogError && active.isNotEmpty())item(key="retry"){

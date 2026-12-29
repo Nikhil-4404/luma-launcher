@@ -49,6 +49,20 @@ import androidx.compose.ui.window.DialogProperties
                     ColorChoice(host,s,ColorTarget.NAMES){s.appColor=it}
                 }
                 StudioSlider("Minimum row height",s.rowHeight,48..78," dp"){s.rowHeight=it}
+                SectionTitle("Search")
+                PanelGroup{
+                    Toggle("Frequently used apps",s.frequentApps){s.frequentApps=it}
+                    Note("Show up to four apps after opening them twice in Luma. Launch counts stay on this phone. Turn off and apply to erase them.")
+                    if(host.settings.launchCounts.isNotEmpty()){
+                        var confirm by remember {mutableStateOf(false)}
+                        TextButton(onClick={confirm=true}){Text("Clear launch counts")}
+                        if(confirm)AlertDialog(onDismissRequest={confirm=false},
+                            title={Text("Clear launch counts?")},
+                            text={Text("This clears suggestions immediately. Undo and Discard cannot restore them.")},
+                            confirmButton={TextButton(onClick={confirm=false;host.settings.clearLaunchCounts()}){Text("Clear")}},
+                            dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
+                    }
+                }
             }
             1->{
                 PanelGroup{

@@ -22,7 +22,7 @@ private val drawerKeys=setOf("drawerStart","drawerTransparency","drawerBlur","dr
     "railSize","railHeight","railZoom","railMarker","gearSize","gearAlpha","homeGear","icons")
 private val favoriteKeys=setOf("homePins","pinLayout","pinX","pinY","pinSize","pinLabels","pinText",
     "pinColumns","dockGap","dockGlass","dockShape","dockOpacity")
-private val gestureKeys=setOf("swipeUp","swipeDown","hold","doubleTap","motion","haptics","systemReveal","hideStatus")
+private val gestureKeys=setOf("swipeUp","swipeDown","swipeLeft","swipeRight","hold","doubleTap","motion","haptics","systemReveal","hideStatus")
 internal fun sectionKeys(page:Page,tab:Int)=when(page){
     Page.CLOCK->clockKeys
     Page.PINS->favoriteKeys

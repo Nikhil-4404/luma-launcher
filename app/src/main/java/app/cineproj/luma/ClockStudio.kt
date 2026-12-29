@@ -91,6 +91,12 @@ import kotlin.math.*
                     StudioRow("sun","Weather & calendar",if(s.city.isBlank())"Set up" else s.city){go(Page.DETAILS)}
                     StudioRow("clock","Tap the time",timeNames[s.timeAction]){go(Page.TIME_ACTION)}
                 }
+                SectionTitle("Smart clock")
+                PanelGroup{
+                    Toggle("Greeting",s.showGreeting){s.showGreeting=it}
+                    Toggle("Battery percentage",s.showBattery){s.showBattery=it}
+                    Toggle("Next alarm",s.showAlarm){s.showAlarm=it}
+                }
                 if(s.showWeather && s.city.isBlank()) Note("The preview uses a sample temperature. Choose a city to see live weather on Home.")
                 SectionTitle("Time format")
                 Options(listOf("System","12 hour","24 hour"),s.hour){s.hour=it}

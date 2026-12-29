@@ -15,7 +15,6 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.*
 import android.os.Process
-import android.provider.CalendarContract
 import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -269,10 +268,7 @@ open class MainActivity : ComponentActivity() {
         val blocked=settings.blocked.hiddenPackages()
         if(settings.timeAction==3) {
             val chosen=entries.find{it.id==settings.timeTarget && it.packageName !in blocked} ?: return false
-            return runCatching {
-                launcher.startMainActivity(ComponentName.unflattenFromString(chosen.id)!!,Process.myUserHandle(),null,null)
-                true
-            }.getOrDefault(false)
+            return launchEntry(chosen)
         }
         // SET_ALARM is only queried to identify the installed clock. Never fire it.
         val candidates=listOf(AlarmClock.ACTION_SHOW_ALARMS,AlarmClock.ACTION_SET_ALARM,AlarmClock.ACTION_SHOW_TIMERS)
@@ -281,9 +277,7 @@ open class MainActivity : ComponentActivity() {
         for(pkg in candidates){
             if(pkg in blocked)continue
             val app=entries.firstOrNull { it.packageName==pkg } ?: continue
-            if(runCatching {
-                launcher.startMainActivity(ComponentName.unflattenFromString(app.id)!!,Process.myUserHandle(),null,null)
-            }.isSuccess)return true
+            if(launchEntry(app))return true
         }
         return settings.timeAction!=0 && alarms()
     }
@@ -314,13 +308,19 @@ open class MainActivity : ComponentActivity() {
         saveSource=id
         runCatching {saveImage.launch("Luma-Home.jpg")}.onFailure{saveSource=null;message("File picker unavailable")}
     }
+    private fun launchEntry(entry:Entry):Boolean {
+        val target=ComponentName.unflattenFromString(entry.id)?:return false
+        val opened=runCatching { launcher.startMainActivity(target,Process.myUserHandle(),null,null) }.isSuccess
+        if(opened)settings.recordLaunch(entry.id)
+        return opened
+    }
     fun start(entry:Entry,details:Boolean=false){
         if(entry.packageName in settings.blocked.hiddenPackages())return
-        val target=ComponentName.unflattenFromString(entry.id)?:return
-        runCatching {
-            if(details) launcher.startAppDetailsActivity(target,Process.myUserHandle(),null,null)
-            else launcher.startMainActivity(target,Process.myUserHandle(),null,null)
-        }.onFailure{ message("App unavailable");reload() }
+        val opened=if(!details)launchEntry(entry) else runCatching {
+            val target=ComponentName.unflattenFromString(entry.id)?:return
+            launcher.startAppDetailsActivity(target,Process.myUserHandle(),null,null)
+        }.isSuccess
+        if(!opened){message("App unavailable");reload()}
     }
     fun requestUninstall(entry:Entry){
         val pkg=ComponentName.unflattenFromString(entry.id)?.packageName ?: return
@@ -452,23 +452,6 @@ open class MainActivity : ComponentActivity() {
     }
 }
 
-fun MainActivity.nextEvent(conceal:Boolean):String? {
-    if(!hasCalendar())return null
-    val now=System.currentTimeMillis()
-    val uri=CalendarContract.Instances.CONTENT_URI.buildUpon()
-    ContentUris.appendId(uri,now)
-    ContentUris.appendId(uri,now+7*86400000L)
-    val columns=eventColumns(conceal)
-    return contentResolver.query(uri.build(),columns,"visible=1 AND begin>=? AND (eventStatus!=2 OR eventStatus IS NULL)",
-        arrayOf(now.toString()),"begin ASC")?.use { cur ->
-        if(!cur.moveToFirst()) return@use null
-        val format=java.text.SimpleDateFormat(if(cur.getInt(1)==1)"EEE" else "EEE HH:mm",java.util.Locale.getDefault())
-        if(cur.getInt(1)==1)format.timeZone=java.util.TimeZone.getTimeZone("UTC")
-        val label=if(conceal)"Busy" else cur.getString(2)?:"Event"
-        format.format(java.util.Date(cur.getLong(0)))+"  ·  "+label
-    }
-}
-
 private fun fetch(url:String):JSONObject{
     val conn=URL(url).openConnection() as HttpsURLConnection
     conn.connectTimeout=7000;conn.readTimeout=8000
@@ -478,21 +461,16 @@ private fun fetch(url:String):JSONObject{
         conn.inputStream.use {JSONObject(String(it.readLimited(WEATHER_BYTES),Charsets.UTF_8))}
     }finally{conn.disconnect()}
 }
-data class Forecast(val city:String,val degrees:Int,val days:List<String>,val condition:WeatherCondition?=null)
 fun forecast(city:String):Forecast{
     val point=fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+Uri.encode(city))
         .getJSONArray("results").getJSONObject(0)
     val lat=point.getDouble("latitude")
     val lon=point.getDouble("longitude")
     require(lat in -90.0..90.0 && lon in -180.0..180.0)
-    val data=fetch("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day&daily=temperature_2m_min,temperature_2m_max&timezone=auto&forecast_days=3")
-    val daily=data.getJSONObject("daily")
-    val days=(0..2).map { i->
-        daily.getJSONArray("time").getString(i)+"     "+daily.getJSONArray("temperature_2m_min").getDouble(i).roundToInt()+"°  /  "+
-            daily.getJSONArray("temperature_2m_max").getDouble(i).roundToInt()+"°"
-    }
-    val current=data.getJSONObject("current")
-    return Forecast(point.getString("name")+", "+point.optString("country_code"),
-        current.getDouble("temperature_2m").roundToInt(),days,
-        weatherCondition(current.optInt("weather_code",-1),current.optInt("is_day",-1)))
+    val data=fetch("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon"+
+        "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day"+
+        "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"+
+        "&daily=temperature_2m_min,temperature_2m_max,weather_code,precipitation_probability_max"+
+        "&timezone=auto&forecast_days=7")
+    return readForecast(point.getString("name")+", "+point.optString("country_code"),data)
 }

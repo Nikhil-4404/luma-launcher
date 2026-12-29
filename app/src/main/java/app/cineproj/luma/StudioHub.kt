@@ -91,7 +91,8 @@ import org.json.JSONObject
                 StudioRow("star","Saved looks",real.looksJson().length().toString(),false){open(Page.STYLES)}
                 StudioRow("wall","Themes","12 collections"){open(Page.LOOKS)}
                 StudioRow("clock","Lock screen","Wallpaper"){open(Page.LOCK)}
-                StudioRow("sun","At a glance","Weather"){open(Page.DETAILS)}
+                StudioRow("sun","At a glance","Weather & agenda"){open(Page.DETAILS)}
+                StudioRow("clock","Day & night",scheduleModes[real.scheduleMode]){open(Page.SCHEDULE)}
                 StudioRow("label","Drawer & alphabet",if(s.drawerGrid)"Grid" else "List"){open(Page.DRAWER)}
             }
             SectionTitle("Apps")

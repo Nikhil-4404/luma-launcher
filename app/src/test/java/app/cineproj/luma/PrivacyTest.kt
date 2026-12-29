@@ -46,8 +46,8 @@ class PrivacyTest {
     }
 
     @Test fun hiddenTitlesNeverRequested(){
-        assertEquals(listOf("begin","allDay"),eventColumns(true).toList())
-        assertEquals(listOf("begin","allDay","title"),eventColumns(false).toList())
+        assertEquals(listOf("begin","allDay","end"),eventColumns(true).toList())
+        assertEquals(listOf("begin","allDay","end","title"),eventColumns(false).toList())
     }
 
     @Test fun orphanCropAndTemporaryFilesAreRemovable(){

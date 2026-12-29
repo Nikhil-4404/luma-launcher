@@ -67,11 +67,41 @@ fun matching(apps:List<Entry>, section:Char, query:String, pins:List<String>):Li
                 }
             }
             if(other.isNotEmpty())first.addAll(other)
+            if(first.isEmpty() && q.length in 3..48)apps.filterTo(first){
+                it.key.closePrefix(q) || it.originalKey?.closePrefix(q)==true
+            }
             first
         }
         else -> apps.filter { it.initial==section }
     }
 }
+
+// At a word start, skip one mistyped, extra, missing or transposed character.
+// Avoid allocating an edit-distance matrix on every keystroke.
+private fun String.closePrefix(query:String):Boolean {
+    for(start in 0..minOf(96,length-query.length+1)){
+        if(start>0 && this[start-1].isLetterOrDigit())continue
+        var i=0
+        while(i<query.length && start+i<length && this[start+i]==query[i])i++
+        val p=start+i
+        val rest=query.length-i-1
+        if(rest<=0 || regionMatches(p+1,query,i+1,rest) || regionMatches(p,query,i+1,rest)
+            || regionMatches(p+1,query,i,rest+1)
+            || (p+1<length && this[p]==query[i+1] && this[p+1]==query[i] && regionMatches(p+2,query,i+2,rest-1)))return true
+    }
+    return false
+}
+
+internal const val MAX_COUNTED_APPS=128
+internal fun incrementLaunch(counts:Map<String,Int>,id:String):Map<String,Int>{
+    val next=counts.toMutableMap()
+    if(next.size>=MAX_COUNTED_APPS && id !in next)next.remove(next.minBy{it.value}.key)
+    next[id]=(next.getOrDefault(id,0)+1).coerceAtMost(9999)
+    return next
+}
+
+internal fun frequentResults(active:List<Entry>,counts:Map<String,Int>)=
+    active.filter { (counts[it.id] ?: 0)>=2 }.sortedByDescending { counts[it.id] }.take(DRAWER_COLUMNS)
 
 const val DRAWER_COLUMNS=4
 data class AppRow(val group:Char, val app:Entry?=null, val hint:Boolean=false, val tiles:List<Entry>?=null) {
@@ -101,7 +131,7 @@ class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true,
 
 // Action 4 opened the retired shortcuts list. Panel gestures 5–7 used to be swipe-down only.
 fun validGesture(value:Int,fallback:Int)=when(value){
-    in 0..3 -> value
+    in 0..3, in 10..14 -> value
     4 -> 3
     else -> fallback
 }

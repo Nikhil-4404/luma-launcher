@@ -11,7 +11,8 @@ import kotlin.reflect.KProperty
 // Local looks can verify their photo version. A file from another device cannot.
 private val portable = setOf("drawerStart","drawerTransparency","homePins","pinLayout","pinX","pinY",
     "pinSize","pinLabels","pinText","pinColumns","dockShape","dockOpacity","detailScale","posX","posY","scale","style","date","hour","hideStatus","hideRail",
-    "systemReveal","motion","homeGear","haptics","swipeUp","swipeDown","doubleTap","hold","autoText",
+    "systemReveal","motion","homeGear","haptics","swipeUp","swipeDown","swipeLeft","swipeRight","doubleTap","hold","autoText",
+    "showBattery","showAlarm","showGreeting",
     "delaySeconds","left","theme","wall","rotationHours","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves",
     "look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap",
     "drawerNames","drawerGrid","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign","showWeather",
@@ -19,7 +20,7 @@ private val portable = setOf("drawerStart","drawerTransparency","homePins","pinL
     "dockGap","gearSize","gearAlpha","drawerTools")
 private val keepWallpaper = setOf("wall","rotate","rotationHours","saves","dim")
 private val localStyle = setOf("iconPack","iconChoices","pins","pinGroups")
-internal val editorKeys = (portable-keepWallpaper)+localStyle+setOf("timeTarget","timeAction")
+internal val editorKeys = (portable-keepWallpaper)+localStyle+setOf("timeTarget","timeAction","frequentApps")
 internal fun fileAppearanceKeys(image:Int?) =
     if(image==null || image < -1)portable-keepWallpaper else portable
 
@@ -145,6 +146,9 @@ class Settings(context: Context,source:Settings?=null) {
     var homeGear by Option(false)
     var style by Option(0)
     var date by Option(true)
+    var showBattery by Option(false)
+    var showAlarm by Option(false)
+    var showGreeting by Option(false)
     var hour by Option(0)
     var event by Option(false)
     var concealEvent by Option(false)
@@ -159,6 +163,8 @@ class Settings(context: Context,source:Settings?=null) {
     var haptics by Option(1)
     var swipeUp by Option(0)
     var swipeDown by Option(1)
+    var swipeLeft by Option(3)
+    var swipeRight by Option(3)
     var doubleTap by Option(3)
     var hold by Option(2)
     var autoText by Option(!prefs.contains("darkText"))
@@ -216,6 +222,25 @@ class Settings(context: Context,source:Settings?=null) {
     var followColors by Option(false)
     var drawerBlur by Option(0)
     var drawerGrid by Option(false)
+    var frequentApps by Option(false)
+    private var counts by Option("{}")
+    internal val launchCounts by derivedStateOf {
+        runCatching {
+            val json=JSONObject(counts)
+            json.keys().asSequence().take(MAX_COUNTED_APPS).associateWith {json.optInt(it,0).coerceIn(0,9999)}
+        }.getOrDefault(emptyMap())
+    }
+    internal fun recordLaunch(id:String){
+        if(!draft && frequentApps)counts=JSONObject(incrementLaunch(launchCounts,id)).toString()
+    }
+    internal fun clearLaunchCounts(){counts="{}"}
+    internal fun hideApp(id:String)=batchUpdate {
+        hidden=(blocked+id).joinToString("|")
+        if(launchCounts.isNotEmpty()){
+            val pkg=id.substringBefore('/')
+            counts=JSONObject(launchCounts.filterKeys { it.substringBefore('/')!=pkg }).toString()
+        }
+    }
     var dockGap by Option(14)
     var gearSize by Option(49)
     var gearAlpha by Option(86)
@@ -223,15 +248,27 @@ class Settings(context: Context,source:Settings?=null) {
     var iconPack by Option("")
     var iconChoices by Option("{}")
     var savedLooks by Option("{}")
+    var scheduleMode by Option(0)
+    var dayStart by Option(420)
+    var nightStart by Option(1140)
+    var dayStyle by Option("theme:10")
+    var nightStyle by Option("theme:5")
+    var scheduleArt by Option(false)
+    var lastPeriod by Option("")
     var previousLook by Option("")
     init { initial=emptyMap<String,Any>() }
 
-    fun applyFrom(other:Settings,keys:Set<String>){
-        check(!draft && other.draft)
+    private fun batchUpdate(change:()->Unit){
+        check(!draft)
         val edit=prefs.edit()
         batch=edit
-        try {keys.forEach {name->options.getValue(name).assign(name,other.options.getValue(name).read())}}
+        try {change()}
         finally {batch=null;edit.apply()}
+    }
+    fun applyFrom(other:Settings,keys:Set<String>)=batchUpdate {
+        check(other.draft)
+        keys.forEach {name->options.getValue(name).assign(name,other.options.getValue(name).read())}
+        if("frequentApps" in keys && !frequentApps)clearLaunchCounts()
     }
     fun applyLook(other:Settings,keepWall:Boolean){
         applyFrom(other,if(keepWall)(portable-keepWallpaper)+localStyle else portable+localStyle)
@@ -325,6 +362,11 @@ class Settings(context: Context,source:Settings?=null) {
         haptics=num("haptics",1,0,3)
         swipeUp=validGesture(j.optInt("swipeUp",0),0)
         swipeDown=validGesture(j.optInt("swipeDown",1),1)
+        swipeLeft=validGesture(j.optInt("swipeLeft",3),3)
+        swipeRight=validGesture(j.optInt("swipeRight",3),3)
+        showBattery=j.optBoolean("showBattery",false)
+        showAlarm=j.optBoolean("showAlarm",false)
+        showGreeting=j.optBoolean("showGreeting",false)
         motion=num("motion",2,0,3)
         homeGear=j.optBoolean("homeGear",false)
         doubleTap=validGesture(j.optInt("doubleTap",3),3)

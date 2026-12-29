@@ -1,4 +1,10 @@
-# Luma 0.9.3 acceptance
+# Luma 0.9.4 acceptance
+
+- G1 Support city-local weather with humidity, wind, precipitation probability, 24 future hours and seven dates. Preserve offline access to Home and manual retry.
+- G2 Show optional greetings, battery and the next alarm. Display a seven-day agenda, including overlapping and all-day events. Skip title queries when concealed and request calendar access only on opt-in.
+- H12 Try one-character spelling corrections after exact matches fail. Permit opt-in suggestions based on bounded, local launch counts. Omit hidden apps. Erase counts on disable and exclude counts from files and looks.
+- H13 Support four swipe directions, double tap and hold with local actions. Preserve earlier bindings and leave new directions off. Support named favorite folders and filters. Deleting a folder preserves its pins.
+- V11 Switch between visual styles at two distinct local times or follow Android dark mode. Keep manual edits until the next period. Preserve layout, local icons, privacy settings and Android wallpapers. Optional scheduled artwork uses bundled images within Luma.
 
 - V8 Keep appearance edits in one draft across editors. Back returns to the prior editor. Provide grouped Undo and Redo, section resets, Apply and a choice to discard. Keep Android wallpaper targets and privacy controls separate.
 - V9 Support drag placement with collision feedback, stable favorites when revealing the alphabet, drag ordering, groups, icons or text, dock shape and opacity. Use the configured gear size and opacity on Home. Keep group membership out of exported files.
@@ -35,7 +41,7 @@
 - H6 Show a gear in the drawer before searching. Mirror it with the index, preserve long press, offer an optional gear on Home and keep favorites accessible.
 - H7 From 0.6.1, remove the panel service, prompts and actions. Keep Android top-edge gestures available. Keep Apps, Search, Customize and Off. Map old system panel actions to Search on update or restore. Verify the signed manifest excludes accessibility services, notification listeners and SMS read or receive permissions.
 - W6 Open the lock editor directly. Choosing a photo or Use Home art previews the source. Done and Apply commit the crop, zoom and dimming without the sample clock. Remove the JPEG export from this editor. Provide Home only, Lock only and Both in the editor, image gallery and theme previews. Verify wallpaper IDs before reporting success. A lock-only choice must preserve Home artwork, theme, fonts and sync settings.
-- H8 Remove the Luma shortcuts list, launch tracking, history controls and gesture choice. Retire saved and restored bindings to Off. Keep Android Recents and favorites.
+- H8 Remove the legacy shortcuts list, chronological launch history, controls and gesture choice. H12 permits opt-in counters. Retire saved and restored bindings to Off. Keep Android Recents and favorites.
 - W7 For private art, start with an opaque background and retain the selected art on the Home window. Only Show phone wallpaper or a confirmed match may use the system wallpaper. Compare app-to-Home gesture frames with different private and phone art. Track any system-owned frames separately from Luma frames and W5.
 
 ## Retained behavior
@@ -55,5 +61,5 @@
 - P1 Keep 12 themes, 60 offline designs, photo import, daily rotation and accent only. Keep font and clock changes inside Luma.
 - D1 No app inventory transmission, storage or location permission. A picked image stays local until the owner applies it to Android or exports a copy. Preserve optional calendar and weather. Export appearance without device app IDs or runtime permissions.
 - Q2 Coalesce app changes without losing callbacks during an active refresh. Preserve visible sort order, hidden apps, aliases, unique favorites and prefix-first search. Avoid overlapping full-size image decodes within an activity. Release cached images on memory pressure.
-- Q3 Schedule optional forecasts only while visible. Reuse the same city's successful forecast for up to two hours, back off after failure and allow immediate manual refresh. Preserve the permission set and installed user data.
+- Q3 Schedule optional forecasts only while visible. Reuse the same city's forecast until its next local hour, back off after failure and allow immediate manual refresh. Preserve the permission set and installed user data.
 - Q1 Keep API 29 minimum. Verify signed upgrade on Android 16 with both navigation modes. Test indexing, geometry, settings, Back and gestures. Profile a release build and report limits. Targets are frame delivery at the device's refresh rate and local search under 100 ms with 300 apps.
