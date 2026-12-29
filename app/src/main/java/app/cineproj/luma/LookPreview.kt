@@ -29,14 +29,13 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
 @Composable fun LookPreview(host:MainActivity,s:Settings,active:List<Entry>,modifier:Modifier,
-                            movable:Boolean=false,compact:Boolean=true,expand:Boolean=true){
+                            movable:Boolean=false,compact:Boolean=true,expand:Boolean=true,
+                            weather:Forecast?=null,failed:Boolean=false){
     var large by remember {mutableStateOf(false)}
-    val art=s.today()
     val fonts=remember(s.fontSpec,s.face){s.fonts()}
     val pinned=remember(active,s.pins){matching(active,'★',"",s.pinned)}
-    val fg=s.inkColor(if(s.darkText || s.autoText && art in listOf(6,8,12,40,41))ink else Color.White)
     BoxWithConstraints(modifier.clip(RoundedCornerShape(if(compact)25.dp else 18.dp)).background(panel)){
-        PreviewArt(host,s)
+        val fg=s.inkColor(if(s.clockIsDark(PreviewArt(host,s)))ink else Color.White)
         val factor=if(compact) 1f else (maxWidth.value/370f).coerceIn(.14f,1.3f)
         val density=LocalDensity.current
         CompositionLocalProvider(LocalFonts provides fonts,LocalDensity provides Density(density.density*factor,if(compact)density.fontScale.coerceAtMost(1.2f) else 1f)){
@@ -61,7 +60,8 @@ import kotlin.math.*
                 }.heightIn(max=(maxHeight-extra).coerceAtLeast(72.dp)).onSizeChanged {item=it}.then(drag)
                 Box(selected.padding(if(movable)8.dp else 2.dp)){
                     val size=(if(compact && !movable)34f else if(compact)49f else 43f)*s.scale/100
-                    ClockBlock(host,s,LocalDateTime.now(),if(compact)minOf(size,if(s.style in 12..17)76f else 94f) else size,fg)
+                    ClockBlock(host,s,LocalDateTime.now(),if(compact)minOf(size,if(s.style in 12..17)76f else 94f) else size,
+                        fg,weather=weather,failed=failed)
                 }
                 if(!movable && s.homePins && pinned.isNotEmpty()){
                     val n=if(compact && s.pinLayout==1)2 else 4
@@ -110,11 +110,19 @@ import kotlin.math.*
             }
         }
     }
-    if(large)Dialog(onDismissRequest={large=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
-        Box(Modifier.fillMaxSize()){
-            LookPreview(host,s,active,Modifier.fillMaxSize(),movable,false,false)
-            FilledTonalButton(onClick={large=false},modifier=Modifier.align(Alignment.TopEnd).padding(12.dp)){
-                Text("Done")
+    if(large){
+        val screen=LocalWindowInfo.current.containerSize
+        if(screen.width<=0 || screen.height<=0)return
+        Dialog(onDismissRequest={large=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                Box(Modifier.aspectRatio(screen.width.toFloat()/screen.height).clip(RoundedCornerShape(18.dp))){
+                    CompositionLocalProvider(LocalFonts provides fonts){
+                        HomePreview(host,pinned,active,screen,null,weather,failed,s,movable)
+                    }
+                }
+                FilledTonalButton(onClick={large=false},modifier=Modifier.align(Alignment.TopEnd).padding(12.dp)){
+                    Text("Done")
+                }
             }
         }
     }

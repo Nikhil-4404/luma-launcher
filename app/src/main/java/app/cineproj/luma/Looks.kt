@@ -64,13 +64,13 @@ fun suggestedApps(apps:List<Entry>):List<Entry>{
 
 fun Settings.looksJson()=runCatching {JSONObject(savedLooks)}.getOrElse {JSONObject()}
 fun Settings.rememberLook(name:String){
-    val item=JSONObject(export()).put("iconChoices",iconChoices).put("iconPack",iconPack)
+    val item=JSONObject(export(localLook=true)).put("iconChoices",iconChoices).put("iconPack",iconPack)
         .put("pins",pins).put("imageVersion",if(wall==-2)photoVersion else cropVersion)
     savedLooks=looksJson().put(name,item).toString()
 }
 fun Settings.loadLocalLook(item:JSONObject){
     val image=item.optInt("wall",-1)
-    restore(item.toString())
+    readAppearance(item)
     pins=item.optString("pins")
     iconChoices=item.optString("iconChoices","{}")
     iconPack=item.optString("iconPack")

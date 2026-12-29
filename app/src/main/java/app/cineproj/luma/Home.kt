@@ -123,6 +123,8 @@ val warm=Color(0xffffc08c)
     // A pointer gesture may outlive the first asynchronous package load.
     val currentDirectory by rememberUpdatedState(directory)
     val state=rememberLazyListState()
+    val searchState=rememberLazyListState()
+    val focus=LocalFocusManager.current
     val home=page==Page.HOME
     val edit=page==Page.POSITION
     val reveal=remember { DrawerReveal() }
@@ -135,14 +137,16 @@ val warm=Color(0xffffc08c)
         if(p!=page)access.cancel()
         if(p!=Page.HIDDEN)access.leaveHidden()
         if(p==Page.HOME)access.lock()
-        if(p==Page.HOME || p==Page.MENU || p==Page.POSITION)clear()
+        if(p==Page.APP)focus.clearFocus()
+        if((p==Page.HOME && page!=Page.APP) || p==Page.MENU || p==Page.POSITION)clear()
         if(p==Page.POSITION){draft=s.placement();tools=true}
         page=p
     }
     fun choose(l:Char){
         searching=l=='?'
         query=""
-        if(!searching)state.requestScrollToItem(currentDirectory.jump(l))
+        if(searching)searchState.requestScrollToItem(0)
+        else state.requestScrollToItem(currentDirectory.jump(l))
         reveal.release()
         browsing=true
         rail=false
@@ -212,9 +216,7 @@ val warm=Color(0xffffc08c)
             val art=HomeBackground(host,displayWall,host.artVersion(displayWall))
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=s.dim/100f)))
             val placement=if(edit)draft else s.placement()
-            val darkText=if(s.autoText)remember(art,placement,s.dim,systemLight){
-                isLight(art,.12f+placement.x*.76f,.09f+placement.y*.82f,s.dim,systemLight)
-            }else s.darkText
+            val darkText=s.clockIsDark(art,placement,if(displayWall==-1)systemLight else null)
             val darkStatus=home && !browsing && remember(art,s.dim,systemLight){
                 isLight(art,.5f,.025f,s.dim,systemLight)
             }
@@ -233,7 +235,8 @@ val warm=Color(0xffffc08c)
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility
                     .union(WindowInsets.navigationBarsIgnoringVisibility).union(WindowInsets.displayCutout))
                     .combinedClickable(
-                        onClickLabel="Show alphabet",onLongClickLabel="Hold wallpaper",
+                        onClickLabel=if(!s.hideRail)"Search apps" else if(rail)"Hide alphabet" else "Show alphabet",
+                        onLongClickLabel="Hold wallpaper",
                         onLongClick={gesture(s.hold)},
                         onDoubleClick=if(s.doubleTap!=3)({gesture(s.doubleTap)}) else null,
                         onClick={if(!s.hideRail)choose('?')else rail=!rail})
@@ -277,6 +280,11 @@ val warm=Color(0xffffc08c)
                 alpha=(1f-reveal.progress*2.1f).coerceAtLeast(0f)
                 translationY=-travel*.22f*reveal.progress
             }
+            // An invisible rail can catch a scrub on bare wallpaper, never a tap on a favorite.
+            if(home) Box(Modifier.align(if(s.left)Alignment.CenterStart else Alignment.CenterEnd)
+                .zIndex(if(showRail)1f else 0f)){
+                Alphabet(host,directory,state,browsing,searching,showRail,darkText,{rail=true}){letter -> choose(letter)}
+            }
             if(!hidden){
                 Box(foreground){
                     HomeClock(host,now,next,weather,weatherError,showRail,darkText,placement,edit,
@@ -314,13 +322,11 @@ val warm=Color(0xffffc08c)
                     alpha=((reveal.progress-.20f)*1.25f).coerceIn(0f,1f)
                 }){
                     CompositionLocalProvider(LocalContentColor provides Color.White){
-                        Drawer(host,active,directory,state,searching,reveal,travel,query,{query=it},{choose('?')},{clear()},
+                        Drawer(host,active,directory,if(searching)searchState else state,searching,reveal,travel,
+                            query,{query=it;searchState.requestScrollToItem(0)},{choose('?')},{clear()},
                             {clear();host.start(it)}, {picked=it;go(Page.APP)},{go(Page.MENU)})
                     }
                 }
-            }
-            if(home) Box(Modifier.align(if(s.left)Alignment.CenterStart else Alignment.CenterEnd)){
-                Alphabet(host,directory,state,browsing,searching,showRail,darkText,{rail=true}){letter -> choose(letter)}
             }
             if(edit && !tools)LumaText("Tap wallpaper for controls",color=Color.White,modifier=Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).background(ink.copy(.82f),CircleShape).padding(12.dp))
             if(edit && tools)PositionControls(draft,{draft=it},{tools=false},::back){
@@ -341,12 +347,24 @@ val warm=Color(0xffffc08c)
                     }.using(null)
                 },modifier=Modifier.fillMaxSize(),label="Customize"){p->
                     if(p!=Page.HOME){
-                        Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.clear();retry++},::back,::go,
-                            {candidate=it;page=Page.THEME},{go(Page.HOME);choose('?')})
+                        CompositionLocalProvider(LocalSystemLight provides (if(displayWall==-1)wall to systemLight else null)){
+                            Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.clear();retry++},::back,::go,
+                                {candidate=it;page=Page.THEME},{go(Page.HOME);choose('?')})
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+private val LocalSystemLight=compositionLocalOf<Pair<Int,Boolean>?>{null}
+
+@Composable fun Settings.clockIsDark(bitmap:android.graphics.Bitmap?,placement:Placement=this.placement(),
+                                    systemLight:Boolean?=LocalSystemLight.current?.takeIf {it.first==today()}?.second):Boolean {
+    if(!autoText)return darkText
+    return remember(bitmap,placement,dim,systemLight){
+        isLight(if(systemLight!=null)null else bitmap,.12f+placement.x*.76f,.09f+placement.y*.82f,dim,systemLight==true)
     }
 }
 
@@ -364,8 +382,8 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun HomeClock(host:MainActivity,now:LocalDateTime,event:String?,weather:Forecast?,failed:Boolean,
                        visibleRail:Boolean,dark:Boolean,placement:Placement,edit:Boolean,
-                       move:(Placement)->Unit,hideTools:()->Unit,onStyle:()->Unit,onForecast:()->Unit,preview:Boolean=false,onTime:()->Unit){
-    val s=host.settings
+                       move:(Placement)->Unit,hideTools:()->Unit,onStyle:()->Unit,onForecast:()->Unit,
+                       preview:Boolean=false,s:Settings=host.settings,onTime:()->Unit){
     val density=LocalDensity.current
     val current by rememberUpdatedState(placement)
     val fg=s.inkColor(if(dark)Color(0xff111216) else Color.White)
@@ -417,7 +435,9 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
     val infoStyle=TextStyle(color=fg,fontSize=details.sp,shadow=shadow,
         letterSpacing=if(s.dateFormat in 2..3).10.em else 0.em)
     val weatherVisible=s.showWeather && (s.city.isNotBlank() || (preview && s.look in listOf(1,5)))
-    val degrees=weather?.let{"${it.degrees}°"} ?: if(preview)"24°" else if(failed)"Retry" else "…"
+    val sample=preview && weather==null && !failed && s.city.isBlank()
+    val degrees=weather?.let{"${it.degrees}°"} ?: if(sample)"24°" else if(failed)"Retry" else "…"
+    val condition=if(sample)WeatherCondition.SUN else weather?.condition
     val weatherTap=if(edit)Modifier else Modifier.clickable(onClick=onForecast)
     val dateTap=if(edit)Modifier else Modifier.clickable{host.calendarView()}
     Box {
@@ -438,7 +458,8 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
                         if(weatherVisible&&!s.clockGlass)Row(weatherTap.padding(start=6.dp,top=4.dp,bottom=4.dp),
                             verticalAlignment=Alignment.CenterVertically){
                             if(s.date)LumaText(" ·  ",style=infoStyle)
-                            Glyph("sun",Modifier.size(details.dp),Color(0xffffdf9c))
+                            condition?.let { Glyph(it.glyph,Modifier.size(details.dp).semantics { contentDescription=it.label },
+                                if(it==WeatherCondition.SUN && !s.darkText)Color(0xffffdf9c) else fg) }
                             LumaText(" $degrees",style=infoStyle)
                         }
                     }
@@ -450,7 +471,7 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
                 Spacer(Modifier.width(16.dp))
                 Box(Modifier.height(58.dp).width(1.dp).background(fg.copy(.38f)))
                 Column(weatherTap.padding(start=16.dp,end=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Glyph("sun",Modifier.size(26.dp),fg)
+                    condition?.let { Glyph(it.glyph,Modifier.size(26.dp).semantics { contentDescription=it.label },fg) }
                     LumaText(degrees,fontSize=21.sp,color=fg,maxLines=1,fit=true)
                 }
             }
@@ -458,7 +479,10 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
     }
 }
 
-fun MainActivity.calendarView()=open(Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+System.currentTimeMillis())))
+fun MainActivity.calendarView(){
+    val agenda=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+System.currentTimeMillis()))
+    if(!openVisibleShortcut(agenda))message("No available calendar app")
+}
 
 val clockNames=listOf("Classic","Light","Rounded","Geometric","Brush","Ink","Stencil","Pixel","Inline","Stripes",
     "Bold","Editorial","Thin stack","Split light","Heavy stack","Split heavy","Condensed","Round stack","Day","Script")

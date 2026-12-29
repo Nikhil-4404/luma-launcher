@@ -5,6 +5,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 data class Entry(val id: String, val title: String, val canUninstall:Boolean=false) {
+    val packageName get()=id.substringBefore('/')
     val key = normalize(title)
     val initial = key.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
 }
@@ -17,15 +18,22 @@ fun normalize(text: String) = Normalizer.normalize(text.trim(), Normalizer.Form.
 // removes its old activities, while unmodified entries keep their normalized keys.
 fun readCatalog(previous:List<Entry>,changed:Set<String>?,lookup:(String?)->List<Entry>):List<Entry>{
     val apps=if(changed==null)lookup(null) else buildList {
-        previous.filterTo(this) { it.id.substringBefore('/') !in changed }
+        previous.filterTo(this) { it.packageName !in changed }
         changed.forEach { addAll(lookup(it)) }
     }
     return apps.distinctBy {it.id}.sortedBy {it.key}
 }
 
+// Older hidden lists contain individual components, including aliases that may have been renamed.
+internal fun Set<String>.hiddenPackages()=mapTo(hashSetOf()){it.substringBefore('/')}
+
+internal fun visibleHandler(packages:List<String>,preferred:String?,blocked:Set<String>):String? =
+    preferred?.takeIf {it in packages && it !in blocked} ?: packages.firstOrNull {it !in blocked}
+
 fun visibleApps(apps:List<Entry>, hidden:Set<String>, aliases:Map<String,String>):List<Entry>{
     val visible=if(hidden.isEmpty() && aliases.isEmpty()) apps else buildList {
-        for(app in apps)if(app.id !in hidden){
+        val blocked=hidden.hiddenPackages()
+        for(app in apps)if(app.packageName !in blocked){
             val name=aliases[app.id]
             add(if(name.isNullOrBlank() || name==app.title)app else app.copy(title=name))
         }

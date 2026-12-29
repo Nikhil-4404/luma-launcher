@@ -2,6 +2,7 @@ package app.cineproj.luma
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,7 +57,7 @@ import kotlin.math.roundToInt
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
         Box(Modifier.fillMaxWidth(.39f).heightIn(max=height-24.dp),contentAlignment=Alignment.Center){
             Box(Modifier.aspectRatio(ratio).clip(RoundedCornerShape(13.dp))){
-                FavoriteScene(host,apps,active,screen,placement,weather,failed)
+                HomePreview(host,apps,active,screen,placement,weather,failed)
                 Box(Modifier.matchParentSize().clickable{expanded=true}.semantics {contentDescription="Expand favorites preview"}){
                     Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp)
                         .background(ink.copy(.65f),RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){
@@ -76,7 +77,7 @@ import kotlin.math.roundToInt
     if(expanded)Dialog(onDismissRequest={expanded=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
         Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
             Box(Modifier.aspectRatio(ratio).clip(RoundedCornerShape(14.dp))){
-                FavoriteScene(host,apps,active,screen,placement,weather,failed)
+                HomePreview(host,apps,active,screen,placement,weather,failed)
                 Box(Modifier.matchParentSize().clickable{expanded=false}.semantics {contentDescription="Close favorites preview"}){
                     sText("Tap to close",Modifier.align(Alignment.TopCenter).padding(8.dp)
                         .background(ink.copy(.85f),RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=8.dp),14)
@@ -99,13 +100,12 @@ import kotlin.math.roundToInt
 // Measure the real dock at window size before scaling, so icon capacity, grid wrapping,
 // safe margins and the range of each position slider match the Home screen.
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun FavoriteScene(host:MainActivity,apps:List<Entry>,active:List<Entry>,screen:IntSize,
-                                      placement:()->IntOffset,weather:Forecast?,failed:Boolean){
-    val s=host.settings
+@Composable fun HomePreview(host:MainActivity,apps:List<Entry>,active:List<Entry>,screen:IntSize,
+                            placement:(()->IntOffset)?,weather:Forecast?,failed:Boolean,
+                            s:Settings=host.settings,movable:Boolean=false){
     val rail=!s.hideRail
     val safe=WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.navigationBarsIgnoringVisibility)
         .union(WindowInsets.displayCutout)
-    val dark=if(s.autoText)s.today() in listOf(6,8,12,40,41) else s.darkText
     Box(Modifier.fillMaxSize().clearAndSetSemantics{}.layout {measurable,limits->
         val child=measurable.measure(Constraints.fixed(screen.width,screen.height))
         layout(limits.maxWidth,limits.maxHeight){
@@ -116,19 +116,17 @@ import kotlin.math.roundToInt
             }
         }
     }){
-        PreviewArt(host,s)
+        val dark=s.clockIsDark(PreviewArt(host,s))
         Box(Modifier.fillMaxSize().padding(safe.asPaddingValues()).consumeWindowInsets(safe)){
-            HomeClock(host,LocalDateTime.now(),null,weather,failed,rail,dark,s.placement(),false,
-                {},{},{},{},preview=true){}
-            if(rail){
-                val letters=remember(active){active.map{it.initial}.distinct()}
-                Column(Modifier.align(BiasAlignment(if(s.left)-1f else 1f,s.railOffset/50f-1f)).width(48.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally){
-                    for(letter in letters.take(26))LumaText(letter.toString(),fontSize=s.railSize.sp,lineHeight=s.railHeight.sp,
-                        color=if(s.railColor!=0)Color(s.railColor) else if(dark)ink else Color.White)
-                }
+            Box(Modifier.zIndex(if(movable)2f else 0f)){
+                HomeClock(host,LocalDateTime.now(),null,weather,failed,rail,dark,s.placement(),movable,
+                    {s.posX=it.x;s.posY=it.y},{},{},{},preview=true,s=s){}
             }
-            HomeFavorites(host,apps,rail,{},{},placement)
+            if(rail)Box(Modifier.align(if(s.left)Alignment.CenterStart else Alignment.CenterEnd)){
+                val directory=remember(active,s.pins){AppDirectory(active,s.pinned,includeEmpty=false)}
+                Alphabet(host,directory,rememberLazyListState(),false,false,true,dark,{},s){}
+            }
+            if(s.homePins)HomeFavorites(host,apps,rail,{},{},placement,s)
         }
     }
 }

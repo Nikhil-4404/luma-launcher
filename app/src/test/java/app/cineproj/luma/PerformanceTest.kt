@@ -6,6 +6,18 @@ import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 class PerformanceTest {
+    @Test fun weatherUsesReportedConditionsAndLocalDaylight(){
+        assertEquals(WeatherCondition.SUN,weatherCondition(0,1))
+        assertEquals(WeatherCondition.NIGHT,weatherCondition(1,0))
+        assertEquals(WeatherCondition.CLOUD,weatherCondition(3,0))
+        assertEquals(WeatherCondition.FOG,weatherCondition(48,1))
+        assertEquals(WeatherCondition.RAIN,weatherCondition(82,0))
+        assertEquals(WeatherCondition.SNOW,weatherCondition(85,1))
+        assertEquals(WeatherCondition.STORM,weatherCondition(95,1))
+        assertNull(weatherCondition(-1,1))
+        assertNull(weatherCondition(0,-1))
+    }
+
     @Test fun renamedFavoritesKeepTheirUninstallTargetUntilAndroidRemovesThePackage(){
         val app=Entry("sample/Main","Example",canUninstall=true)
         val system=Entry("system/Main","Settings")

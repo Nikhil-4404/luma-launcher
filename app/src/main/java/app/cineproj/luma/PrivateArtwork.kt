@@ -2,6 +2,13 @@ package app.cineproj.luma
 
 import java.io.File
 
+internal const val PENDING_LOCK=-6
+
+internal fun lockSourceAfterCrop(id:Int,target:WallpaperTarget):Int?=when(target){
+    WallpaperTarget.HOME,WallpaperTarget.PRIVATE -> null
+    WallpaperTarget.LOCK,WallpaperTarget.BOTH -> if(id==PENDING_LOCK)-3 else id
+}
+
 internal fun temporaryArtwork(files:File,cache:File)=listOf(
     File(files,"pending.jpg"),File(files,"lock-pending.jpg"),
     File(cache,"import-source.tmp"),File(cache,"picked.jpg"),File(cache,"wallpaper-crop.jpg")

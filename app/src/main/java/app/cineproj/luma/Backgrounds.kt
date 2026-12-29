@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
-import androidx.compose.runtime.saveable.rememberSaveable
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -87,7 +86,16 @@ data class Framing(val x:Int,val y:Int,val zoom:Int,val dim:Int) {
     }
 }
 
-class WallpaperCrop(private val bitmap:Bitmap,private val frame:Framing,private val aspect:Float){
+internal class LockDraft(host:MainActivity){
+    val options=Settings(host,host.settings)
+    var photo by mutableStateOf<Bitmap?>(null)
+    var target by mutableStateOf(WallpaperTarget.LOCK)
+}
+
+class WallpaperCrop(private val bitmap:Bitmap,val frame:Framing,private val aspect:Float){
+    fun saveSource(file:File){
+        file.outputStream().use {check(bitmap.compress(Bitmap.CompressFormat.JPEG,95,it))}
+    }
     fun render(file:File){
         val height=minOf(3200,(1440/aspect).roundToInt())
         val width=(height*aspect).roundToInt()
@@ -128,17 +136,18 @@ fun WallpaperTarget.applyLabel()=when(this){
 }
 
 @Composable fun LockEditor(host:MainActivity,back:()->Unit,done:()->Unit){
-    val s=host.settings
+    val draft=remember(host){host.lockDraft()}
+    val s=draft.options
     val config=LocalConfiguration.current
     val aspect=(minOf(config.screenWidthDp,config.screenHeightDp).toFloat()/
         maxOf(config.screenWidthDp,config.screenHeightDp).coerceAtLeast(1)).coerceIn(.32f,1f)
     val id=s.lockArt
     val version=host.artVersion(id)
-    val bitmap by key(id,version){
-        produceState(host.cachedArt(id,version)){value=host.art(id,version)}
+    val bitmap=if(id==PENDING_LOCK)draft.photo else key(id,version){
+        produceState(host.cachedArt(id,version)){value=host.art(id,version)}.value
     }
     val frame=Framing(s.lockX,s.lockY,s.lockZoom,s.lockDim)
-    var target by rememberSaveable {mutableStateOf(WallpaperTarget.LOCK)}
+    val target=draft.target
     val current=wallpaperIndex(s.wall,s.rotate,LocalDate.now().toEpochDay(),s.favorites)
     val busy=host.wallpaperSync.busy
     val canEdit=!busy && !host.importing
@@ -153,7 +162,7 @@ fun WallpaperTarget.applyLabel()=when(this){
         PanelHeader(Page.LOCK,"Lock screen",back,canApply,apply)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom=16.dp)){
             Group("Apply wallpaper to")
-            DestinationPicker(target,enabled=canEdit){target=it}
+            DestinationPicker(target,enabled=canEdit){draft.target=it}
             Row(Modifier.fillMaxWidth().padding(top=14.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(1f).heightIn(max=350.dp).aspectRatio(aspect)
                     .clip(RoundedCornerShape(18.dp)).background(tile),contentAlignment=Alignment.TopCenter){

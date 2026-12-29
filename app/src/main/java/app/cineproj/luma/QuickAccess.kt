@@ -23,9 +23,8 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import kotlin.math.ceil
 
-@Composable private fun Shortcut(host:MainActivity,app:Entry,side:Dp,labels:Boolean,
+@Composable private fun Shortcut(host:MainActivity,s:Settings,app:Entry,side:Dp,labels:Boolean,
                                modifier:Modifier,press:()->Unit,hold:()->Unit){
-    val s=host.settings
     val horizontal=s.pinLayout==1 && labels
     val touch=remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
@@ -55,9 +54,8 @@ import kotlin.math.ceil
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun HomeFavorites(host:MainActivity,apps:List<Entry>,rail:Boolean,
                              launch:(Entry)->Unit,hold:(Entry)->Unit,
-                             previewPosition:(()->IntOffset)?=null) {
+                             previewPosition:(()->IntOffset)?=null,s:Settings=host.settings) {
     if(apps.isEmpty())return
-    val s=host.settings
     val previewSpace=if(!host.defaultHome)64.dp else 0.dp
     BoxWithConstraints(Modifier.zIndex(if(rail)0f else 1f).fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility
         .union(WindowInsets.navigationBarsIgnoringVisibility).union(WindowInsets.displayCutout))
@@ -89,7 +87,7 @@ import kotlin.math.ceil
         val inside=Modifier.fillMaxSize().padding(glass)
         @Composable fun cell(app:Entry){
             val iconSize=if(s.pinLayout==2)minOf(side,(width-glass*2)/columns-5.dp) else side
-            Shortcut(host,app,iconSize.coerceAtLeast(16.dp),s.pinLabels,Modifier.size(itemWidth,itemHeight),
+            Shortcut(host,s,app,iconSize.coerceAtLeast(16.dp),s.pinLabels,Modifier.size(itemWidth,itemHeight),
                 {launch(app)},{hold(app)})
         }
         when(s.pinLayout){

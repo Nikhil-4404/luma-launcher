@@ -57,9 +57,8 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 
 @Composable fun Alphabet(
     host:MainActivity, directory:AppDirectory, state:LazyListState, browsing:Boolean, search:Boolean,
-    shown:Boolean, dark:Boolean, reveal:()->Unit, change:(Char)->Unit
+    shown:Boolean, dark:Boolean, reveal:()->Unit, s:Settings=host.settings, change:(Char)->Unit
 ){
-    val s=host.settings
     val letters=directory.letters
     val current by remember(directory,browsing,search){
         derivedStateOf {
@@ -158,25 +157,27 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     val touch=remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val scale by animateFloatAsState(if(pressed).965f else 1f,tween(motionMs(LocalMotion.current,if(pressed)85 else 145)),label="Press")
+    val showName=s.drawerNames || !s.icons || !inDrawer
     Row(Modifier.fillMaxWidth().heightIn(min=s.rowHeight.dp).graphicsLayer{scaleX=scale;scaleY=scale;shape=appShape;clip=true}
         .combinedClickable(interactionSource=touch,indication=LocalIndication.current,onClick=press,
             onLongClickLabel="App options",onLongClick=hold)
+        .semantics {if(!showName)contentDescription=entry.title}
         .padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
         if(s.icons){
             AppArt(host,s,entry,s.drawerIconSize.dp)
             Spacer(Modifier.width(s.iconGap.dp))
         }
-        if(s.drawerNames || !s.icons || !inDrawer)LumaText(entry.title,modifier=Modifier.weight(1f),fontSize=fonts.labelSize(s.textSize).sp,face=fonts.apps,
+        if(showName)LumaText(entry.title,modifier=Modifier.weight(1f),fontSize=fonts.labelSize(s.textSize).sp,face=fonts.apps,
             color=if(inDrawer && s.appColor!=0)Color(s.appColor) else Color.Unspecified,
             style=rowTextStyle,
             maxLines=1,overflow=TextOverflow.Ellipsis)
-        else Spacer(Modifier.weight(1f).semantics {contentDescription=entry.title})
+        else Spacer(Modifier.weight(1f))
         extra()
     }
 }
 
 @Composable fun Drawer(
-    host:MainActivity,active:List<Entry>,directory:AppDirectory,state:LazyListState,searching:Boolean,
+    host:MainActivity,active:List<Entry>,directory:AppDirectory,scroll:LazyListState,searching:Boolean,
     reveal:DrawerReveal,travel:Float,
     query:String,search:(String)->Unit,openSearch:()->Unit,close:()->Unit,
     launch:(Entry)->Unit,hold:(Entry)->Unit,menu:()->Unit
@@ -185,8 +186,6 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     val results=remember(active,query,searching){
         if(searching)matching(active,'?',query,emptyList()) else emptyList()
     }
-    val searchState=rememberLazyListState()
-    val scroll=if(searching)searchState else state
     val density=LocalDensity.current
     val threshold=with(density){78.dp.toPx()}
     var pull by remember { mutableFloatStateOf(0f) }
@@ -218,7 +217,6 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
         }
     }
     val focus=remember {FocusRequester()}
-    LaunchedEffect(searching,query){ if(searching)searchState.scrollToItem(0) }
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()){
             if(searching) Row(Modifier.fillMaxWidth().padding(start=if(s.left)49.dp else 4.dp,

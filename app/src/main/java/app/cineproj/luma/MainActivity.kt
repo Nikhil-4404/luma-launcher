@@ -28,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import java.io.File
 import java.net.URL
@@ -134,17 +135,27 @@ open class MainActivity : ComponentActivity() {
     }
     private val chooseImage=registerForActivityResult(OpenDocument()){uri -> importPhoto(uri,false)}
     private val chooseLock=registerForActivityResult(OpenDocument()){uri -> importPhoto(uri,true)}
+    private var lockSession:LockDraft?=null
+    // Verification can temporarily remove the editor from composition while picking a photo.
+    internal fun lockDraft()=lockSession ?: LockDraft(this).also { draft->
+        lockSession=draft
+        lifecycleScope.launch {
+            snapshotFlow { currentPage.value }.first { it!=Page.LOCK }
+            lockSession=null
+        }
+    }
     fun importLock()=chooseLock.launch(arrayOf("image/*"))
     private fun importPhoto(uri:Uri?,lock:Boolean){
         if(uri==null || importing || wallpaperSync.busy)return
+        val draft=if(lock)lockSession ?: return else null
         val app=application as LumaApplication
         app.importing=true
         lifecycleScope.launch {
-            val success=try {
+            val result=try {
                 withContext(Dispatchers.IO){runCatching {
                     require(uri.scheme==ContentResolver.SCHEME_CONTENT)
                     val input=File(cacheDir,"import-source.tmp")
-                    val output=File(filesDir,if(lock)"lock-pending.jpg" else "pending.jpg")
+                    val output=File(filesDir,"pending.jpg")
                     try{
                         checkNotNull(contentResolver.openInputStream(uri)).use { stream->
                             input.outputStream().use { stream.copyLimitedTo(it,PHOTO_BYTES) }
@@ -159,27 +170,28 @@ open class MainActivity : ComponentActivity() {
                             decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
                             decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
                         }
+                        if(lock)return@runCatching photo
                         try{
                             output.outputStream().use {check(photo.compress(Bitmap.CompressFormat.JPEG,95,it))}
                         }finally{photo.recycle()}
-                        check(output.renameTo(if(lock)lockFile else File(cacheDir,"picked.jpg")))
+                        check(output.renameTo(File(cacheDir,"picked.jpg")))
+                        null
                     }finally{
                         input.delete()
                         output.delete()
                     }
-                }.isSuccess}
+                }}
             }finally{app.importing=false}
-            if(success){
-                forgetArt()
-                if(lock){
-                    settings.lockPhotoVersion++
-                    settings.lockArt=-3
-                    settings.resetLockCrop()
-                }else{
+            result.onSuccess { photo->
+                if(photo==null){
+                    forgetArt()
                     pendingPhoto++
-                }
-            }
-            else message("Choose a still image up to 32 MB and 120 MP.")
+                }else if(draft!=null && draft===lockSession && currentPage.value==Page.LOCK){
+                    draft.photo=photo
+                    draft.options.lockArt=PENDING_LOCK
+                    draft.options.resetLockCrop()
+                }else photo.recycle()
+            }.onFailure{message("Choose a still image up to 32 MB and 120 MP.")}
         }
     }
     private val writeStyle=registerForActivityResult(CreateDocument("application/json")){uri ->
@@ -196,12 +208,12 @@ open class MainActivity : ComponentActivity() {
             runCatching {
                 val text=withContext(Dispatchers.IO){
                     checkNotNull(contentResolver.openInputStream(uri)).use { s ->
-                        String(s.readLimited(16384),Charsets.UTF_8)
+                        s.readLimited(16384).decodeToString(throwOnInvalidSequence=true)
                     }
                 }
-                settings.restore(text)
-                wallpaperSync.disconnect()
-                message("Appearance restored")
+                val includesWallpaper=settings.restoreFile(this@MainActivity,text)
+                if(includesWallpaper)wallpaperSync.disconnect()
+                message(if(includesWallpaper)"Appearance restored" else "Appearance restored. Kept your current wallpaper.")
             }.onFailure { message("Choose a valid Luma appearance file") }
         }
     }
@@ -234,11 +246,23 @@ open class MainActivity : ComponentActivity() {
             runCatching { startActivity(intent);finish() }.onFailure { message("Press Home to open Luma") }
         }
     }
+    fun openVisibleShortcut(intent:Intent):Boolean = runCatching {
+        val blocked=settings.blocked.hiddenPackages()
+        if(blocked.isNotEmpty()){
+            val handlers=packageManager.queryIntentActivities(intent,PackageManager.MATCH_DEFAULT_ONLY)
+                .map {it.activityInfo.packageName}
+            val preferred=intent.resolveActivity(packageManager)?.packageName
+            intent.setPackage(visibleHandler(handlers,preferred,blocked) ?: return@runCatching false)
+        }
+        startActivity(intent)
+        true
+    }.getOrDefault(false)
     fun openTime():Boolean {
-        fun direct(action:String)=runCatching { startActivity(Intent(action));true }.getOrDefault(false)
-        if(settings.timeAction==0 && direct(AlarmClock.ACTION_SHOW_ALARMS))return true
+        fun alarms()=openVisibleShortcut(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        if(settings.timeAction==0 && alarms())return true
+        val blocked=settings.blocked.hiddenPackages()
         if(settings.timeAction==3) {
-            val chosen=entries.find{it.id==settings.timeTarget && it.id !in settings.blocked} ?: return false
+            val chosen=entries.find{it.id==settings.timeTarget && it.packageName !in blocked} ?: return false
             return runCatching {
                 launcher.startMainActivity(ComponentName.unflattenFromString(chosen.id)!!,Process.myUserHandle(),null,null)
                 true
@@ -249,12 +273,13 @@ open class MainActivity : ComponentActivity() {
             .flatMap { action -> packageManager.queryIntentActivities(Intent(action),0).map { it.activityInfo.packageName } }
             .distinct()
         for(pkg in candidates){
-            val app=entries.firstOrNull { it.id.substringBefore('/')==pkg } ?: continue
+            if(pkg in blocked)continue
+            val app=entries.firstOrNull { it.packageName==pkg } ?: continue
             if(runCatching {
                 launcher.startMainActivity(ComponentName.unflattenFromString(app.id)!!,Process.myUserHandle(),null,null)
             }.isSuccess)return true
         }
-        return settings.timeAction!=0 && direct(AlarmClock.ACTION_SHOW_ALARMS)
+        return settings.timeAction!=0 && alarms()
     }
 
     fun selectWallpaper(id:Int){
@@ -284,6 +309,7 @@ open class MainActivity : ComponentActivity() {
         runCatching {saveImage.launch("Luma-Home.jpg")}.onFailure{saveSource=null;message("File picker unavailable")}
     }
     fun start(entry:Entry,details:Boolean=false){
+        if(entry.packageName in settings.blocked.hiddenPackages())return
         val target=ComponentName.unflattenFromString(entry.id)?:return
         runCatching {
             if(details) launcher.startAppDetailsActivity(target,Process.myUserHandle(),null,null)
@@ -446,18 +472,21 @@ private fun fetch(url:String):JSONObject{
         conn.inputStream.use {JSONObject(String(it.readLimited(WEATHER_BYTES),Charsets.UTF_8))}
     }finally{conn.disconnect()}
 }
-data class Forecast(val city:String,val degrees:Int,val days:List<String>)
+data class Forecast(val city:String,val degrees:Int,val days:List<String>,val condition:WeatherCondition?=null)
 fun forecast(city:String):Forecast{
     val point=fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+Uri.encode(city))
         .getJSONArray("results").getJSONObject(0)
     val lat=point.getDouble("latitude")
     val lon=point.getDouble("longitude")
     require(lat in -90.0..90.0 && lon in -180.0..180.0)
-    val data=fetch("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m&daily=temperature_2m_min,temperature_2m_max&timezone=auto&forecast_days=3")
+    val data=fetch("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day&daily=temperature_2m_min,temperature_2m_max&timezone=auto&forecast_days=3")
     val daily=data.getJSONObject("daily")
     val days=(0..2).map { i->
         daily.getJSONArray("time").getString(i)+"     "+daily.getJSONArray("temperature_2m_min").getDouble(i).roundToInt()+"°  /  "+
             daily.getJSONArray("temperature_2m_max").getDouble(i).roundToInt()+"°"
     }
-    return Forecast(point.getString("name")+", "+point.optString("country_code"),data.getJSONObject("current").getDouble("temperature_2m").roundToInt(),days)
+    val current=data.getJSONObject("current")
+    return Forecast(point.getString("name")+", "+point.optString("country_code"),
+        current.getDouble("temperature_2m").roundToInt(),days,
+        weatherCondition(current.optInt("weather_code",-1),current.optInt("is_day",-1)))
 }

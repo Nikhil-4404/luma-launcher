@@ -110,7 +110,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
                     Column(Modifier.widthIn(max=580.dp).fillMaxSize()){
                         when(page){
                             Page.MENU->StudioHub(host,active,back,go,find)
-                            Page.CLOCK->ClockStudio(host,active,back,go)
+                            Page.CLOCK->ClockStudio(host,active,back,go,weather,failed)
                             Page.ART->IconStudio(host,active,back,go)
                             Page.STYLES->LookLibrary(host,active,back,go)
                             Page.PALETTE->ColorStudio(host,active,back,go)
@@ -377,7 +377,10 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     val s=host.settings
     val pin=page==Page.PINS
     val list=remember(pin,active,s.pins,s.hidden,host.entries){
-        if(pin)matching(active,'★',"",s.pinned) else host.entries.filter{it.id in s.blocked}
+        if(pin)matching(active,'★',"",s.pinned) else {
+            val blocked=s.blocked.hiddenPackages()
+            host.entries.filter {it.packageName in blocked}.distinctBy {it.packageName}
+        }
     }
     if(list.isEmpty()) Note(if(pin)"Hold an app in search or the alphabet list to add a favorite." else "No hidden apps.")
     list.forEachIndexed { i,e->
@@ -391,7 +394,9 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
                 IconButton(enabled=i>0,onClick={move(i-1)}){Icon(Icons.Default.KeyboardArrowUp,"Move up")}
                 IconButton(enabled=i<list.lastIndex,onClick={move(i+1)}){Icon(Icons.Default.KeyboardArrowDown,"Move down")}
                 IconButton(onClick={s.pins=(s.pinned-e.id).joinToString("|")}){Icon(Icons.Default.Close,"Unpin")}
-            }else TextButton(onClick={s.hidden=(s.blocked-e.id).joinToString("|")}){ LumaText("Show") }
+            }else TextButton(onClick={
+                s.hidden=s.blocked.filterNot {it.substringBefore('/')==e.packageName}.joinToString("|")
+            }){ LumaText("Show") }
         }
     }
 }
@@ -410,6 +415,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     if(s.city.isNotBlank()){
         if(weather!=null){
             Group(weather.city+"   "+weather.degrees+"°C")
+            weather.condition?.let { Note(it.label) }
             weather.days.forEach { Note(it) }
         }else Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
         Action("Turn off weather"){s.city="";city=""}
@@ -419,7 +425,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.1 · Personal build")
+    Group("Luma 0.9.2 · Personal build")
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

@@ -8,6 +8,19 @@ import org.json.JSONArray
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
+// Local looks can verify their photo version. A file from another device cannot.
+private val portable = setOf("drawerStart","drawerTransparency","homePins","pinLayout","pinX","pinY",
+    "pinSize","pinLabels","pinColumns","detailScale","posX","posY","scale","style","date","hour","hideStatus","hideRail",
+    "systemReveal","motion","homeGear","haptics","swipeUp","swipeDown","doubleTap","hold","autoText",
+    "delaySeconds","left","theme","wall","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves",
+    "look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap",
+    "drawerNames","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign","showWeather",
+    "twoTone","railSize","railHeight","railOffset","railMarker","railZoom","flatIcons","iconLink","followColors","drawerBlur",
+    "dockGap","gearSize","gearAlpha","drawerTools")
+private val keepWallpaper = setOf("wall","rotate","saves","dim")
+internal fun fileAppearanceKeys(image:Int?) =
+    if(image==null || image < -1)portable-keepWallpaper else portable
+
 class Settings(context: Context,source:Settings?=null) {
     // A draft has the same delegates as the real Home, with no disk writes.
     private val draft=source!=null
@@ -189,7 +202,6 @@ class Settings(context: Context,source:Settings?=null) {
     var savedLooks by Option("{}")
     init { initial=emptyMap<String,Any>() }
 
-    private val extraKeys=setOf("look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap","drawerNames","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign","showWeather","twoTone","railSize","railHeight","railOffset","railMarker","railZoom","flatIcons","iconLink","followColors","drawerBlur","dockGap","gearSize","gearAlpha","drawerTools")
     fun applyFrom(other:Settings,keys:Set<String>){
         check(!draft && other.draft)
         val edit=prefs.edit()
@@ -198,7 +210,7 @@ class Settings(context: Context,source:Settings?=null) {
         finally {batch=null;edit.apply()}
     }
     fun applyLook(other:Settings,keepWall:Boolean){
-        val kept=if(keepWall)setOf("wall","rotate","saves","dim") else setOf("wall","rotate","saves")
+        val kept=if(keepWall)keepWallpaper else setOf("wall","rotate","saves")
         applyFrom(other,(portable-kept)+setOf("iconPack","iconChoices","pins"))
         if(!keepWall)rotate=false
     }
@@ -238,25 +250,36 @@ class Settings(context: Context,source:Settings?=null) {
         autoText=true
         dim=preset.dim
     }
-    // Portable appearance settings, excluding local app IDs, images and data permissions.
-    private val portable = setOf("drawerStart","drawerTransparency","homePins","pinLayout","pinX","pinY",
-        "pinSize","pinLabels","pinColumns","detailScale","posX","posY","scale","style","date","hour","hideStatus","hideRail",
-        "systemReveal","motion","homeGear","haptics","swipeUp","swipeDown","doubleTap","hold","autoText",
-        "delaySeconds","left","theme","wall","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves") + extraKeys
-    fun export(): String {
+    fun export(localLook:Boolean=false): String {
         val json=JSONObject().put("luma",1).put("photoCatalog",PHOTO_CATALOG)
-        values().filterKeys { it in portable }.forEach { (k,v) ->json.put(k,v) }
+        val keys=if(localLook)portable else fileAppearanceKeys(wall)
+        values().filterKeys { it in keys }.forEach { (k,v) ->json.put(k,v) }
         return json.toString()
     }
-    fun restore(data:String) {
-        
+    fun restoreFile(context:Context,data:String):Boolean {
         val j=JSONObject(data)
+        for(key in portable)if(j.has(key)){
+            val value=j.get(key)
+            require(when(options.getValue(key).read()){
+                is Int -> value is Number && value.toDouble()==value.toInt().toDouble()
+                is Float -> value is Number && value.toDouble().isFinite()
+                is Boolean -> value is Boolean
+                else -> value is String
+            })
+        }
+        val keys=fileAppearanceKeys(if(j.has("wall"))j.getInt("wall") else null)
+        require(keys.any {j.has(it)})
+        val next=Settings(context,this)
+        next.readAppearance(j)
+        applyFrom(next,keys)
+        return "wall" in keys
+    }
+    internal fun readAppearance(j:JSONObject) {
+        check(draft)
         require(j.getInt("luma")==1)
         fun num(k:String,default:Int,min:Int,max:Int) = j.optInt(k,default).coerceIn(min,max)
-        // Validate both before writing either coordinate to the Home preferences.
         val x=restoredPosition(j.optDouble("posX",.12))
         val y=restoredPosition(j.optDouble("posY",.30))
-        if(!draft){iconPack="";iconChoices="{}"}
         drawerStart=num("drawerStart",34,0,60)
         drawerTransparency=num("drawerTransparency",51,0,100)
         homePins=j.optBoolean("homePins",false)

@@ -28,7 +28,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
-@Composable fun ClockStudio(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit){
+@Composable fun ClockStudio(host:MainActivity,active:List<Entry>,back:()->Unit,go:(Page)->Unit,weather:Forecast?,failed:Boolean){
     val s=remember(host){Settings(host,host.settings)}
     var tab by remember {mutableIntStateOf(0)}
     var faces by remember {mutableStateOf(false)}
@@ -43,7 +43,7 @@ import kotlin.math.*
     val now=LocalDateTime.now()
     val sample=now.format(DateTimeFormatter.ofPattern(if(s.hour==2 || s.hour==0 && android.text.format.DateFormat.is24HourFormat(host))"HH:mm" else "h:mm"))
     EditorFrame("Clock",back,{apply(Page.HOME)},
-        {LookPreview(host,s,active,it,movable=true)},
+        {LookPreview(host,s,active,it,movable=true,weather=weather,failed=failed)},
         {StudioTabs(listOf("Style","Position","Details"),tab){tab=it}}){
         when(tab){
             0->{
@@ -85,7 +85,7 @@ import kotlin.math.*
                 }
                 StudioSlider("Horizontal position",(s.posX*100).roundToInt(),0..100){s.posX=it/100f}
                 StudioSlider("Vertical position",(s.posY*100).roundToInt(),0..100){s.posY=it/100f}
-                Note("Expand the preview for precise placement. The clock stays locked on Home.")
+                Note("Expand the preview to position the clock alongside favorites and the alphabet. The clock stays locked on Home.")
             }
             2->{
                 PanelGroup{

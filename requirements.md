@@ -1,4 +1,8 @@
-# Luma 0.9.1 acceptance
+# Luma 0.9.2 acceptance
+
+- H10 Return to the search query or drawer position after closing app options. Give favorites priority over the invisible alphabet. Exclude every launcher entry of hidden packages from app lists and clock or calendar shortcuts.
+- W7 Keep the previous lock source and framing until Android confirms Apply for Lock or Both. Preserve device-local icon choices on appearance import. Ignore private photo references in portable files and preserve the existing wallpaper in that case.
+- V7 Show the clock draft alongside enabled favorites and alphabet in the expanded preview. Use Home’s contrast logic. Match weather glyphs to reported conditions and daylight. Leave the icon blank if the condition is unknown.
 
 - H9 Offer Uninstall for user-installed apps in the shared long-press menu. Keep Android in charge of confirmation and keep the app visible until removal. Leave built-in apps with Android app info. Preserve the settings lock on app options.
 

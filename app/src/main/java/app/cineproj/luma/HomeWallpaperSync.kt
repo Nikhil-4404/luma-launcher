@@ -97,10 +97,20 @@ class HomeWallpaperSync(private val app:LumaApplication){
                 }
                 if(crop!=null && selected==CROPPED_HOME && target!=WallpaperTarget.LOCK)s.cropVersion++
                 if(target==WallpaperTarget.LOCK || target==WallpaperTarget.BOTH){
-                    // Keep the editor's original source and framing for future adjustments.
                     if(crop==null){
                         s.lockArt=selected
                         s.resetLockCrop()
+                    }else{
+                        if(id==PENDING_LOCK)s.lockPhotoVersion++
+                        s.lockArt=checkNotNull(lockSourceAfterCrop(id,target))
+                        // Both replaced the source when editing the existing Home crop.
+                        if(id==CROPPED_HOME && target==WallpaperTarget.BOTH)s.resetLockCrop()
+                        else {
+                            s.lockX=crop.frame.x
+                            s.lockY=crop.frame.y
+                            s.lockZoom=crop.frame.zoom
+                            s.lockDim=crop.frame.dim
+                        }
                     }
                 }
                 if(target!=WallpaperTarget.LOCK){
@@ -136,7 +146,10 @@ class HomeWallpaperSync(private val app:LumaApplication){
 
     private suspend fun write(id:Int,target:WallpaperTarget,expected:Int?,crop:WallpaperCrop?):Pair<Int,Int>{
         val temp=if(crop!=null)File(app.cacheDir,"wallpaper-crop.jpg") else null
+        val pending=if(id==PENDING_LOCK && lockSourceAfterCrop(id,target)!=null)
+            File(app.filesDir,"lock-pending.jpg") else null
         try{
+            if(pending!=null)requireNotNull(crop).saveSource(pending)
             if(temp!=null)requireNotNull(crop).render(temp)
             var receipt=0
             if(target!=WallpaperTarget.PRIVATE){
@@ -166,8 +179,12 @@ class HomeWallpaperSync(private val app:LumaApplication){
                 }
                 else -> id
             }
+            if(pending!=null)check(pending.renameTo(File(app.filesDir,"lock.jpg")))
             return selected to receipt
-        }finally{temp?.delete()}
+        }finally{
+            temp?.delete()
+            pending?.delete()
+        }
     }
 
     private suspend fun confirm(target:WallpaperTarget,receipt:Int):Boolean {
