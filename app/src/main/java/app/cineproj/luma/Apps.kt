@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 
 @Composable fun WallpaperPreview(host:MainActivity,id:Int){
     val version=host.artVersion(id)
@@ -77,7 +76,9 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
     val fg=if(s.railColor!=0)Color(s.railColor) else if(dark&&!browsing)ink else Color.White
     val density=LocalDensity.current
     val speed=LocalMotion.current
-    val opacity by animateFloatAsState(if(shown || finger>=0)1f else 0f,tween(motionMs(speed,150)),label="Index")
+    val target=if(shown || finger>=0)1f else 0f
+    val opacity=if(speed==0)null else animateFloatAsState(target,tween(motionMs(speed,150)),label="Index")
+    val fading by remember(opacity){derivedStateOf{(opacity?.value ?: 0f)>0f}}
     val direction=if(s.left)1 else -1
     BoxWithConstraints(Modifier.width(48.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
         .padding(vertical=12.dp),contentAlignment=BiasAlignment(0f,s.railOffset/50f-1f)){
@@ -85,7 +86,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
         val unit=height/letters.size
         // A narrow invisible edge can start a scrub. Never jump on a hidden tap.
         Column(Modifier.height(height).width(48.dp)
-            .graphicsLayer{alpha=opacity}
+            .graphicsLayer{alpha=opacity?.value ?: target}
             .pointerInput(letters){
                 awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false)
@@ -112,12 +113,19 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
                     }finally { finger=-1 }
                 }
             }){
+            // Keep just the touch area once the rail fades out.
+            if(target==0f && !fading)return@Column
+            val font=with(density){minOf(s.railSize.dp,unit*.88f).toSp()}
             letters.forEachIndexed { index,l ->
                 val active=if(finger>=0)index==finger else current==l
                 val near=finger>=0 && abs(finger-index)==1
-                val growth by animateFloatAsState(if(active)s.railZoom/100f else if(near)1.06f else 1f,
-                    tween(motionMs(speed,110)),label="Initial")
-                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer{scaleX=growth;scaleY=growth;translationX=direction*(growth-1f)*38.dp.toPx()}
+                val zoom=if(active)s.railZoom/100f else if(near)1.06f else 1f
+                val growth=if(speed==0)null else animateFloatAsState(zoom,tween(motionMs(speed,110)),label="Initial")
+                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer{
+                    scaleX=growth?.value ?: zoom
+                    scaleY=scaleX
+                    translationX=direction*(scaleX-1f)*38.dp.toPx()
+                }
                     .semantics {
                         if(shown){
                             contentDescription=when(l){'★'->"Favorites";'?'->"Search";else->l.toString()}
@@ -125,7 +133,6 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
                             onClick {update(l);true}
                         }else hideFromAccessibility()
                     },contentAlignment=Alignment.Center) {
-                    val font=with(density){minOf(s.railSize.dp,unit*.88f).toSp()}
                     val color=if(active && s.railMarker==0)ink else if(active)accent else fg
                     if(active && s.railMarker==0)Box(Modifier.size(minOf(unit,23.dp)).background(accent,CircleShape))
                     if(active && s.railMarker==1)Box(Modifier.offset(x=(direction*15).dp).size(5.dp).background(accent,CircleShape))
@@ -159,11 +166,16 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
 @Composable fun AppItem(host:MainActivity,entry:Entry,press:()->Unit,hold:()->Unit,inDrawer:Boolean=false,
                         s:Settings=host.settings,extra:@Composable ()->Unit={}){
     val fonts=LocalFonts.current
-    val touch=remember { MutableInteractionSource() }
-    val pressed by touch.collectIsPressedAsState()
-    val scale by animateFloatAsState(if(pressed).965f else 1f,tween(motionMs(LocalMotion.current,if(pressed)85 else 145)),label="Press")
+    val speed=LocalMotion.current
+    val touch=if(speed==0)null else remember { MutableInteractionSource() }
+    val scale=if(touch==null)null else {
+        val pressed by touch.collectIsPressedAsState()
+        animateFloatAsState(if(pressed).965f else 1f,tween(motionMs(speed,if(pressed)85 else 145)),label="Press")
+    }
     val showName=s.drawerNames || !s.icons || !inDrawer
-    val cell=Modifier.fillMaxWidth().heightIn(min=s.rowHeight.dp).graphicsLayer{scaleX=scale;scaleY=scale;shape=appShape;clip=true}
+    val cell=Modifier.fillMaxWidth().heightIn(min=s.rowHeight.dp).graphicsLayer{
+        scaleX=scale?.value ?: 1f;scaleY=scaleX;shape=appShape;clip=true
+    }
         .combinedClickable(interactionSource=touch,indication=LocalIndication.current,onClick=press,
             onLongClickLabel="App options",onLongClick=hold)
         .semantics {if(!showName)contentDescription=entry.title}
@@ -221,30 +233,22 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     val density=LocalDensity.current
     val resultRows=remember(results,s.drawerGrid){if(s.drawerGrid)results.chunked(DRAWER_COLUMNS) else emptyList()}
     val closeNow by rememberUpdatedState(close)
-    val drag=remember(scroll,density,travel){
+    val drag=remember(scroll,density,travel,reveal){
         object:NestedScrollConnection {
-            private var pull=0f
             override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset {
-                if(source!=NestedScrollSource.UserInput || available.y>=0 || pull<=0)return Offset.Zero
-                val consume=maxOf(available.y,-pull)
-                pull+=consume
-                reveal.move(1f-drawerFraction(pull,travel))
-                if(pull<=0f)reveal.release()
-                return Offset(0f,consume)
+                if(source!=NestedScrollSource.UserInput || available.y>=0 || reveal.pull<=0)return Offset.Zero
+                return Offset(0f,reveal.pullBy(available.y,travel))
             }
             override fun onPostScroll(consumed:Offset,available:Offset,source:NestedScrollSource):Offset {
                 if(source!=NestedScrollSource.UserInput || available.y<=0 || scroll.canScrollBackward)return Offset.Zero
-                pull=(pull+available.y).coerceAtMost(travel)
-                reveal.move(1f-drawerFraction(pull,travel))
-                return Offset(0f,available.y)
+                return Offset(0f,reveal.pullBy(available.y,travel))
             }
             override suspend fun onPreFling(available:Velocity):Velocity {
-                if(pull<=0f)return Velocity.Zero
-                val dismiss=shouldCloseDrawer(pull/density.density,available.y/density.density)
-                pull=0f
-                if(dismiss)closeNow()
+                if(reveal.pull<=0f)return Velocity.Zero
+                val dismiss=shouldCloseDrawer(reveal.pull/density.density,available.y/density.density)
                 reveal.release()
-                return available
+                if(dismiss)closeNow()
+                return if(available.y<0f && !dismiss)Velocity.Zero else available
             }
         }
     }

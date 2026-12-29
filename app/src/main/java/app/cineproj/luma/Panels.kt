@@ -468,12 +468,14 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     var city by remember(s.city){mutableStateOf(s.city)}
     val active=s.showWeather && s.city.isNotBlank()
     val refresh=active && s.city==city.trim()
+    val quickRetry=refresh && weather?.stale==true && forecastFirst
+    if(quickRetry)Primary("Retry now",retry)
     if(active && weather!=null && forecastFirst)WeatherOutlook(weather)
     if(active && weather==null)Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
     Note("Enter a city to show °C beside your clock. Luma sends the city name and its coordinates to Open-Meteo. No GPS access.")
     OutlinedTextField(city,{city=it.take(100)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),
         visualTransformation=inputNumbers(),label={LumaText("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    if(city.isNotBlank())Primary(if(refresh) "Refresh forecast" else "Show weather"){
+    if(city.isNotBlank() && !quickRetry)Primary(if(refresh) "Refresh forecast" else "Show weather"){
         if(refresh)retry() else {
             s.city=city.trim()
             s.showWeather=true
@@ -486,7 +488,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.4 · Personal build")
+    Group("Luma 0.9.5 · Personal build")
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

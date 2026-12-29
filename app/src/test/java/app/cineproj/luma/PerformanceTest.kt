@@ -6,6 +6,19 @@ import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 class PerformanceTest {
+    @Test fun deferredChangesStayBoundedUntilHomeReturns(){
+        val queue=CatalogUpdates()
+        repeat(8){queue.changed(arrayOf("pkg$it","pkg$it"))}
+        assertTrue(queue.pending)
+        assertFalse(queue.urgent)
+        queue.changed(arrayOf("another"))
+        assertTrue(queue.urgent)
+        queue.changed(arrayOf("late"))
+        assertNull(queue.drain(true))
+        assertFalse(queue.pending)
+        queue.changed(arrayOf("later"))
+        assertEquals(setOf("later"),queue.drain(true))
+    }
     @Test fun weatherUsesReportedConditionsAndLocalDaylight(){
         assertEquals(WeatherCondition.SUN,weatherCondition(0,1))
         assertEquals(WeatherCondition.NIGHT,weatherCondition(1,0))

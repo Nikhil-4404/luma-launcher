@@ -38,6 +38,8 @@ private fun Int?.reading(unit:String)=this?.let {"$it$unit"} ?: "—"
         .background(Brush.linearGradient(listOf(accent.copy(alpha=.18f),tile)),RoundedCornerShape(22.dp))
         .padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         LumaText(forecast.city,fontWeight=FontWeight.SemiBold,fontSize=19.sp)
+        if(forecast.stale)LumaText("Last known conditions · Refresh failed. Luma will retry when visible.",
+            color=accent,fontSize=14.sp)
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             LumaText("${forecast.degrees}°C",Modifier.weight(1f),fontSize=38.sp,fit=true,maxLines=1)
             forecast.condition?.let {
@@ -54,7 +56,7 @@ private fun Int?.reading(unit:String)=this?.let {"$it$unit"} ?: "—"
             LumaText("As of ${it.format(day)} · ${it.format(time)} local time",color=subtle,fontSize=13.sp)
         }
     }
-    Group("Next 24 hours")
+    Group(if(forecast.stale)"Hourly forecast" else "Next 24 hours")
     Note("Times are local to the city. Percentages show the chance of rain or snow.")
     key(forecast.city,forecast.observed){
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){

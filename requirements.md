@@ -1,4 +1,9 @@
-# Luma 0.9.4 acceptance
+# Luma 0.9.5 acceptance
+
+- Q4 Reverse an interrupted drawer animation from its current position, support immediate settling with Motion Off and retain the hidden alphabet's touch target. Bound package batches and defer new catalog work while stopped.
+- Q5 Share battery and alarm readings between visible clocks. Observe calendar changes while resumed, with a bounded query covering both local and all-day dates. Honor event title concealment after every refresh.
+- Q6 Keep an eligible same-city reading visibly marked after a refresh failure. Discard at two hours or city midnight, whichever is earlier. Retry once after a minute, then at 15-minute intervals while visible. Switching off clears the in-memory copy.
+- S5 Require provider document URIs with an authority on photo and style transfer. Keep signing identity, manifest permissions and backup exclusions. Verify upgrades with Android 10 and Android 16 test devices.
 
 - G1 Support city-local weather with humidity, wind, precipitation probability, 24 future hours and seven dates. Preserve offline access to Home and manual retry.
 - G2 Show optional greetings, battery and the next alarm. Display a seven-day agenda, including overlapping and all-day events. Skip title queries when concealed and request calendar access only on opt-in.

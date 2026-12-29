@@ -1,4 +1,4 @@
-# Luma 0.9.4 for Android
+# Luma 0.9.5 for Android
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
@@ -10,6 +10,14 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
   <img src="Screenshots/v081/right-end.png" width="23%" alt="Live horizontal and vertical placement controls">
   <img src="Screenshots/v081/shade-moving.png" width="23%" alt="Clock color preview during a drag">
 </p>
+
+## What changed in 0.9.5
+
+- Pull down during the drawer’s opening animation to reverse it from the current position. Short corrections settle sooner. Turning motion off also disables app press animations.
+- The hidden alphabet keeps its touch area while skipping invisible letters. App updates that arrive while Home is stopped are grouped for the next visit.
+- Battery percentage, next alarm and the agenda update from Android changes while in use. Clock previews share the battery and alarm readings.
+- A failed weather refresh can keep the last reading for the same city. A **~** next to the temperature marks it as old. Open the forecast for the observation time and a retry button.
+- Luma checks Android document links when saving or opening photos and appearances. It reports when the file picker is unavailable. The update adds no permissions.
 
 ## What changed in 0.9.4
 
@@ -76,6 +84,10 @@ The first build downloads Gradle and the Android build tools into `.local`, runs
 
 ## Verification
 
+For 0.9.5, 68 focused JVM tests passed. The signed upgrade from 0.9.4 kept Luma as Home on Android 10 and 16 emulators. On Android 16, a saved JPEG reopened in the crop editor. Canceling preserved both wallpapers. The signing certificate and permission list match 0.9.4.
+
+During development, the Android 16 emulator showed changes to alarms, battery readings and calendar events. Tests used sample events in the Android calendar provider. The emulator’s Calendar widget crashed twice during setup. Luma stayed open. Live Mumbai weather recovered automatically after reconnecting. A short drawer timing comparison improved on the emulator. Physical OPPO performance and battery life remain unmeasured.
+
 For 0.9.4, 62 focused JVM tests passed. The signed update from 0.9.3 preserved the Android 16 emulator's Home role, favorites, signing certificate and permission list. Checked the smart clock, swipe bindings, calendar access and empty agenda, live Mumbai weather, typo correction, folder launches and frequent suggestions. Timed and Android dark-mode changes both switched styles without changing Android wallpaper IDs. One automatic weather refresh failed and manual refresh recovered. Populated calendar and alarm cases used test data. Physical OPPO and older Android testing is pending for this version.
 
 For 0.9.3, 48 focused JVM tests passed. The signed update from 0.9.2 preserved the Home role and a favorite on an Android 16 emulator. Checked Undo, Redo, Apply, Discard, drag placement, the overlap warning, favorite ordering and grouping, the grid drawer, duplicating a look and switching between Home and Lock previews. Canceling the photo edit kept both Android wallpapers. Physical pinch gestures, OPPO firmware and older Android versions still need checking for this build.
@@ -90,7 +102,7 @@ The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the
 
 ## Update or install
 
-1. Copy **Luma.apk** or the signed **Luma-0.9.4.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+1. Copy **Luma.apk** or the signed **Luma-0.9.5.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
 2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
 3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
 
@@ -180,6 +192,6 @@ The clock stays locked on Home. Go to **Clock → Position**. Drag in the previe
 
 Luma supports Android 10 and newer and personal-profile apps. No ads, subscriptions, accounts, usage analytics or developer backend. Hiding an app removes it from Luma’s lists. Appearance exports exclude app choices, personal photos, lock art, calendar, city and access grants. The alarm permission lets Luma open supported Clock screens. Luma never creates or edits alarms.
 
-Optional **At a glance** features include local calendar events and online Celsius forecasts. Event titles can be visible on Home. The city name and matching coordinates go to [Open-Meteo](https://open-meteo.com/en/terms) for the forecast. This personal build uses their non-commercial service and GeoNames via Open-Meteo. Forecasts refresh while Luma is visible. Luma refreshes cached results at the next hour in the selected city while the launcher is visible. After a failure Luma waits 15 minutes before retrying automatically. Use **Refresh forecast** for an immediate retry. No GPS access. Clock designs use system and licensed fonts with credits in About.
+Optional **At a glance** features include local calendar events and online Celsius forecasts. Event titles can be visible on Home. The city name and matching coordinates go to [Open-Meteo](https://open-meteo.com/en/terms) for the forecast. This personal build uses their non-commercial service and GeoNames via Open-Meteo. While visible, Luma refreshes at the next hour in the selected city. Following a failure it retries after one minute and then every 15 minutes. Last known readings expire after two hours or at midnight in the city, whichever comes first. Use **Refresh forecast** for an immediate retry. No GPS access. Clock designs use system and licensed fonts with credits in About.
 
 Keep `.local/signing` private and intact for future updates. Only the APK goes to your phone. See [build notes](techstack.md) for rebuilding.

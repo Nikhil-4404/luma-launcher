@@ -8,6 +8,32 @@ class GlanceTest {
     private val today=LocalDate.of(2026,12,29)
     private val now=today.atTime(9,30)
 
+    @Test fun batteryUsesReportedScaleAndOmitsInvalidReadings(){
+        assertEquals(0,batteryPercent(0,100))
+        assertEquals(67,batteryPercent(2,3))
+        assertEquals(100,batteryPercent(255,255))
+        assertNull(batteryPercent(50,0))
+        assertNull(batteryPercent(-1,100))
+        assertNull(batteryPercent(101,100))
+    }
+
+    @Test fun agendaCoversLocalAndUtcDatesAcrossOffsetChanges(){
+        val sunday=LocalDate.of(2026,3,8)
+        val utcStart=sunday.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val utcEnd=utcStart+7*86_400_000L
+        assertEquals(utcStart to utcEnd,agendaBounds(sunday,ZoneOffset.UTC))
+        assertEquals(utcStart to (utcEnd+7*3_600_000L),agendaBounds(sunday,ZoneId.of("America/Los_Angeles")))
+        assertEquals((utcStart-330*60_000L) to utcEnd,agendaBounds(sunday,ZoneId.of("Asia/Kolkata")))
+    }
+
+    @Test fun timedMeetingTakesPriorityUntilItsEnd(){
+        val event=AgendaEvent(now.minusMinutes(5),now.plusMinutes(5),false,"Standup")
+        val allDay=AgendaEvent(today.atStartOfDay(),today.plusDays(1).atStartOfDay(),true,"Busy")
+        val items=listOf(allDay,event)
+        assertEquals("Now  ·  Standup",nextLabel(items,now,true))
+        assertEquals("All day  ·  Busy",nextLabel(items,event.end,true))
+    }
+
     @Test fun timeSensitiveClock(){
         assertEquals(listOf("Good night","Good morning","Good afternoon","Good evening","Good night"),
             listOf(4,5,12,17,22).map(::greeting))

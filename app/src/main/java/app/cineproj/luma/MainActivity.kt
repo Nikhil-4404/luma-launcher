@@ -26,6 +26,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
@@ -143,7 +144,17 @@ open class MainActivity : ComponentActivity() {
             lockSession=null
         }
     }
-    fun importLock()=chooseLock.launch(arrayOf("image/*"))
+    private fun openPicker(launch:()->Unit){
+        try {launch()}
+        catch(_:ActivityNotFoundException){pickerUnavailable()}
+        catch(_:SecurityException){pickerUnavailable()}
+    }
+    private fun pickerUnavailable(){
+        pendingStyle=null
+        saveSource=null
+        message("File picker unavailable")
+    }
+    fun importLock()=openPicker{chooseLock.launch(arrayOf("image/*"))}
     private fun importPhoto(uri:Uri?,lock:Boolean){
         if(uri==null || importing || wallpaperSync.busy)return
         val draft=if(lock)lockSession ?: return else null
@@ -152,7 +163,7 @@ open class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val result=try {
                 withContext(Dispatchers.IO){runCatching {
-                    require(uri.scheme==ContentResolver.SCHEME_CONTENT)
+                    require(validDocument(uri.scheme,uri.authority))
                     val input=File(cacheDir,"import-source.tmp")
                     val output=File(filesDir,"pending.jpg")
                     try{
@@ -200,6 +211,7 @@ open class MainActivity : ComponentActivity() {
         if(uri!=null) lifecycleScope.launch {
             if(content==null){message("Preview expired. Please save again.");return@launch}
             val ok=withContext(Dispatchers.IO){ runCatching {
+                require(validDocument(uri.scheme,uri.authority))
                 checkNotNull(contentResolver.openOutputStream(uri,"wt")).bufferedWriter().use {it.write(content)}
             }.isSuccess }
             message(if(ok)"Appearance saved" else "Could not save file")
@@ -209,6 +221,7 @@ open class MainActivity : ComponentActivity() {
         if(uri!=null) lifecycleScope.launch {
             runCatching {
                 val text=withContext(Dispatchers.IO){
+                    require(validDocument(uri.scheme,uri.authority))
                     checkNotNull(contentResolver.openInputStream(uri)).use { s ->
                         s.readLimited(16384).decodeToString(throwOnInvalidSequence=true)
                     }
@@ -221,10 +234,10 @@ open class MainActivity : ComponentActivity() {
     }
     fun backup(style:Settings){
         pendingStyle=style.export()
-        writeStyle.launch("Luma-style.json")
+        openPicker{writeStyle.launch("Luma-style.json")}
     }
-    fun restore()=readStyle.launch(arrayOf("application/json","text/plain"))
-    fun importImage()=chooseImage.launch(arrayOf("image/*"))
+    fun restore()=openPicker{readStyle.launch(arrayOf("application/json","text/plain"))}
+    fun importImage()=openPicker{chooseImage.launch(arrayOf("image/*"))}
     fun calendar(enable:Boolean){
         if(!enable || hasCalendar())settings.event=enable
         else calendarRequest.launch(Manifest.permission.READ_CALENDAR)
@@ -295,6 +308,7 @@ open class MainActivity : ComponentActivity() {
         if(uri!=null && source!=null)lifecycleScope.launch {
             val ok=withContext(Dispatchers.IO){
                 runCatching {
+                    require(validDocument(uri.scheme,uri.authority))
                     openArtwork(source).use { src->
                         checkNotNull(contentResolver.openOutputStream(uri,"wt")).use {src.copyTo(it)}
                     }
@@ -306,7 +320,7 @@ open class MainActivity : ComponentActivity() {
     fun saveHomeImage(id:Int){
         if(id!=-2 && id!=CROPPED_HOME && id !in 0..59)return
         saveSource=id
-        runCatching {saveImage.launch("Luma-Home.jpg")}.onFailure{saveSource=null;message("File picker unavailable")}
+        openPicker{saveImage.launch("Luma-Home.jpg")}
     }
     private fun launchEntry(entry:Entry):Boolean {
         val target=ComponentName.unflattenFromString(entry.id)?:return false
@@ -358,10 +372,11 @@ open class MainActivity : ComponentActivity() {
         scheduleCatalog()
     }
     private fun scheduleCatalog(){
-        if(catalogJob?.isActive==true)return
+        if(catalogJob?.isActive==true || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))return
         catalogJob=lifecycleScope.launch {
             while(updates.pending){
                 if(!updates.urgent)delay(120)
+                if(!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))break
                 val slice=updates.drain(loaded && !catalogError)
                 val previous=entries
                 val result=withContext(Dispatchers.IO) {
@@ -439,6 +454,7 @@ open class MainActivity : ComponentActivity() {
         super.onResume()
         checkHome()
         if(loaded && (!listening || catalogError) && catalogJob?.isActive!=true)reload()
+        else if(updates.pending)scheduleCatalog()
         resume++
     }
     override fun onStop(){

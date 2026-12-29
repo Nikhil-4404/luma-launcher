@@ -1,5 +1,7 @@
 # Luma 0.9 interface
 
+Pulling the drawer back starts at its visible position. Hidden alphabet letters leave the touch region active. An old temperature has a leading **~**. The weather panel labels last known conditions and exposes an immediate retry. Missing weather keeps the existing unavailable state.
+
 [Customize screen](Screenshots/v080/Customize.png) · [Favorites editor](Screenshots/v081/right-end.png) · [Color picker](Screenshots/v081/shade-moving.png)
 
 The original local mockups are in `Designs/v0.8.0/index.html`.

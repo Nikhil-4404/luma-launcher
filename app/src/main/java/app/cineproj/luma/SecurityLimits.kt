@@ -8,6 +8,8 @@ internal const val WEATHER_BYTES=256*1024
 internal const val PHOTO_BYTES=32*1024*1024
 internal const val FILTER_BYTES=4*1024*1024
 
+internal fun validDocument(scheme:String?,authority:String?)=scheme=="content" && !authority.isNullOrBlank()
+
 // Count actual bytes, including when a provider omits the size or HTTP uses gzip.
 internal fun InputStream.copyLimitedTo(out:OutputStream,limit:Int){
     val buffer=ByteArray(8192)

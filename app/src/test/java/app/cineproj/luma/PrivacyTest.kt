@@ -9,6 +9,13 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class PrivacyTest {
+    @Test fun onlyProviderDocumentsAreAccepted(){
+        assertTrue(validDocument("content","com.android.providers.media.documents"))
+        assertFalse(validDocument("content",""))
+        assertFalse(validDocument("content",null))
+        assertFalse(validDocument("file","local"))
+        assertFalse(validDocument("https","example.org"))
+    }
     @get:Rule val temp=TemporaryFolder()
 
     @Test fun exactLimitAllowedAndOneExtraRejected(){

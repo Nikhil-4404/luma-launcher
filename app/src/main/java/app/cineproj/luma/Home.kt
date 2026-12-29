@@ -60,17 +60,21 @@ val warm=Color(0xffffc08c)
 @Composable fun Luma(host:MainActivity) {
     val s=host.settings
     val fonts=remember(s.fontSpec,s.face){s.fonts()}
-    CompositionLocalProvider(LocalFonts provides fonts,LocalMotion provides s.motion){ LumaContent(host) }
+    CompositionLocalProvider(LocalFonts provides fonts,LocalMotion provides s.motion){
+        ProvideClockReadings(host){LumaContent(host)}
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun LumaContent(host:MainActivity) {
     val s=host.settings
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    var now by remember { mutableStateOf(LocalDateTime.now().withSecond(0).withNano(0)) }
     val agenda=rememberAgenda(host,now)
     val next=remember(agenda,now,s.hour){
-        nextLabel(agenda.items.orEmpty(),now,s.hour==2 || s.hour==0 && android.text.format.DateFormat.is24HourFormat(host))
+        agenda.items?.takeIf{it.isNotEmpty()}?.let{
+            nextLabel(it,now,s.hour==2 || s.hour==0 && android.text.format.DateFormat.is24HourFormat(host))
+        }
     }
     var weather by remember(s.city) { mutableStateOf<Forecast?>(null) }
     var weatherError by remember(s.city) { mutableStateOf(false) }
@@ -78,7 +82,10 @@ val warm=Color(0xffffc08c)
     val city=if(s.showWeather)s.city else ""
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED){
-            while(isActive){now=LocalDateTime.now();delay(60050L-System.currentTimeMillis()%60000)}
+            while(isActive){
+                now=LocalDateTime.now().withSecond(0).withNano(0)
+                delay(60050L-System.currentTimeMillis()%60000)
+            }
         }
     }
     val forecasts=(host.application as LumaApplication).forecasts
@@ -92,6 +99,7 @@ val warm=Color(0xffffc08c)
         weatherError=false
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED){
             while(isActive){
+                weather=forecasts.current(city)
                 val result=forecasts.get(city)
                 weather=result.forecast
                 weatherError=result.forecast==null
@@ -374,7 +382,7 @@ val warm=Color(0xffffc08c)
                                 val session=remember {editor}
                                 if(session!=null)EditorPanel(host,p,active,session,weather,weatherError,::back,::fromEditor,
                                     {go(Page.HOME);choose('?')},{go(Page.HOME);host.restore()})
-                            }else Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.clear();retry++},::back,::go,
+                            }else Panels(host,p,active,picked,candidate,weather,weatherError,{forecasts.invalidate();retry++},::back,::go,
                                 {candidate=it;page=Page.THEME})
                         }
                     }
@@ -464,7 +472,8 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
         letterSpacing=if(s.dateFormat in 2..3).10.em else 0.em)
     val weatherVisible=s.showWeather && (s.city.isNotBlank() || (preview && s.look in listOf(1,5)))
     val sample=preview && weather==null && !failed && s.city.isBlank()
-    val degrees=weather?.let{"${it.degrees}°"} ?: if(sample)"24°" else if(failed)"Retry" else "…"
+    val degrees=weather?.let{if(it.stale)"~${it.degrees}°" else "${it.degrees}°"}
+        ?: if(sample)"24°" else if(failed)"Retry" else "…"
     val condition=if(sample)WeatherCondition.SUN else weather?.condition
     val weatherTap=if(edit)Modifier else Modifier.clickable(onClick=onForecast)
     val dateTap=if(edit)Modifier else Modifier.clickable{if(s.event)onAgenda() else host.calendarView()}

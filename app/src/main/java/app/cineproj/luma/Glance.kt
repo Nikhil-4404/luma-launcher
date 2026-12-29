@@ -1,7 +1,12 @@
 package app.cineproj.luma
 
 import android.app.AlarmManager
+import android.content.BroadcastReceiver
 import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
 import android.os.BatteryManager
 import android.provider.CalendarContract
 import androidx.compose.foundation.background
@@ -17,13 +22,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.withContext
 import java.time.*
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 internal fun greeting(hour:Int)=when(hour){
     in 5..11 -> "Good morning"
@@ -44,22 +56,52 @@ internal fun alarmText(now:LocalDateTime,alarm:LocalDateTime?,use24:Boolean):Str
     return "Alarm · "+day+alarm.format(clockFormat(use24))
 }
 
-@Composable internal fun smartLine(host:MainActivity,s:Settings,now:LocalDateTime,use24:Boolean):String{
-    val battery=s.showBattery
-    val alarm=s.showAlarm
-    if(!battery && !alarm)return ""
-    val state by produceState("",battery,alarm,host.resume,now.withSecond(0).withNano(0),use24){
-        value=withContext(Dispatchers.IO){
-            val level=if(battery)runCatching{host.getSystemService(BatteryManager::class.java)
-                .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}.getOrNull() else null
-            val time=if(alarm)runCatching {host.getSystemService(AlarmManager::class.java)
-                .nextAlarmClock?.triggerTime?.let{LocalDateTime.ofInstant(Instant.ofEpochMilli(it),ZoneId.systemDefault())}
-            }.getOrNull() else null
-            listOfNotNull(level?.takeIf{it in 0..100}?.let{"$it% battery"},
-                if(alarm)alarmText(now,time,use24) else null).joinToString("   ·   ")
+internal fun batteryPercent(level:Int,scale:Int):Int?=
+    if(scale>0 && level in 0..scale)(100.0*level/scale).roundToInt() else null
+
+private fun Context.clockChanges(action:String)=callbackFlow<Intent>{
+    val receiver=object:BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:Intent){
+            if(intent.action==action)trySend(intent)
         }
     }
-    return state
+    val registered=runCatching{
+        ContextCompat.registerReceiver(this@clockChanges,receiver,IntentFilter(action),ContextCompat.RECEIVER_NOT_EXPORTED)
+    }.isSuccess
+    // Battery sends a sticky initial value. Alarm changes only signal subsequent updates.
+    if(action==AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)trySend(Intent(action))
+    awaitClose{if(registered)unregisterReceiver(receiver)}
+}.conflate()
+
+private class ClockReadings(host:MainActivity,scope:CoroutineScope){
+    private val active=SharingStarted.WhileSubscribed(replayExpirationMillis=0)
+    val battery=host.clockChanges(Intent.ACTION_BATTERY_CHANGED).map {
+        batteryPercent(it.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),it.getIntExtra(BatteryManager.EXTRA_SCALE,-1))
+    }.stateIn(scope,active,null)
+    val alarm=host.clockChanges(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED).map {
+        withContext(Dispatchers.IO){
+            runCatching{host.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime}.getOrNull()
+        }
+    }.stateIn(scope,active,null)
+}
+
+private val LocalReadings=staticCompositionLocalOf<ClockReadings>{error("Missing clock provider")}
+
+@Composable internal fun ProvideClockReadings(host:MainActivity,content:@Composable ()->Unit){
+    val scope=rememberCoroutineScope()
+    val readings=remember(host){ClockReadings(host,scope)}
+    CompositionLocalProvider(LocalReadings provides readings,content=content)
+}
+
+@Composable internal fun smartLine(host:MainActivity,s:Settings,now:LocalDateTime,use24:Boolean):String{
+    if(!s.showBattery && !s.showAlarm)return ""
+    val readings=LocalReadings.current
+    val level=if(s.showBattery)readings.battery.collectAsStateWithLifecycle(host,Lifecycle.State.RESUMED).value else null
+    val alarm=if(s.showAlarm){
+        val trigger=readings.alarm.collectAsStateWithLifecycle(host,Lifecycle.State.RESUMED).value
+        alarmText(now,trigger?.let{LocalDateTime.ofInstant(Instant.ofEpochMilli(it),ZoneId.systemDefault())},use24)
+    }else null
+    return listOfNotNull(level?.let{"$it% battery"},alarm).joinToString("   ·   ")
 }
 
 internal data class AgendaEvent(val start:LocalDateTime,val end:LocalDateTime,val allDay:Boolean,val title:String){
@@ -83,7 +125,7 @@ internal fun agendaEvent(begin:Long,finish:Long,allDay:Boolean,title:String?,zon
 }
 
 internal fun nextLabel(items:List<AgendaEvent>,now:LocalDateTime,use24:Boolean):String?{
-    val next=items.filter{it.end>now}.minWithOrNull(compareBy<AgendaEvent>(
+    val next=items.asSequence().filter{it.end>now}.minWithOrNull(compareBy<AgendaEvent>(
         {when{
             it.start>now -> 2
             it.allDay -> 1
@@ -98,20 +140,28 @@ internal fun nextLabel(items:List<AgendaEvent>,now:LocalDateTime,use24:Boolean):
     return whenText+"  ·  "+next.title
 }
 
-private fun MainActivity.readAgenda(today:LocalDate,hideTitles:Boolean):List<AgendaEvent>{
-    val zone=ZoneId.systemDefault()
+// Cover both UTC all-day events and local timed events without fetching two extra days.
+internal fun agendaBounds(today:LocalDate,zone:ZoneId):Pair<Long,Long>{
     val last=today.plusDays(7)
-    // Include both local and UTC day boundaries, then clip to the displayed week.
+    val from=minOf(today.atStartOfDay(ZoneOffset.UTC),today.atStartOfDay(zone))
+    val until=maxOf(last.atStartOfDay(ZoneOffset.UTC),last.atStartOfDay(zone))
+    return from.toInstant().toEpochMilli() to until.toInstant().toEpochMilli()
+}
+
+private fun MainActivity.readAgenda(today:LocalDate,zone:ZoneId,hideTitles:Boolean):List<AgendaEvent>{
+    val first=today.atStartOfDay()
+    val last=first.plusDays(7)
+    val (from,until)=agendaBounds(today,zone)
     val uri=CalendarContract.Instances.CONTENT_URI.buildUpon()
-    ContentUris.appendId(uri,today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
-    ContentUris.appendId(uri,last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+    ContentUris.appendId(uri,from)
+    ContentUris.appendId(uri,until)
     return checkNotNull(contentResolver.query(uri.build(),eventColumns(hideTitles),
         "visible=1 AND (eventStatus!=2 OR eventStatus IS NULL)",null,"begin ASC")).use { cursor ->
         buildList {
             while(size<250 && cursor.moveToNext()){
                 val item=agendaEvent(cursor.getLong(0),cursor.getLong(2),cursor.getInt(1)==1,
                     if(hideTitles)"Busy" else cursor.getString(3),zone)
-                if(item.end>today.atStartOfDay() && item.start<last.atStartOfDay())add(item)
+                if(item.end>first && item.start<last)add(item)
             }
         }.sortedBy{it.start}
     }
@@ -120,16 +170,32 @@ private fun MainActivity.readAgenda(today:LocalDate,hideTitles:Boolean):List<Age
 internal data class Agenda(val today:LocalDate,val items:List<AgendaEvent>?=null,val failed:Boolean=false)
 internal val LocalAgenda=compositionLocalOf{Agenda(LocalDate.now())}
 
+private fun MainActivity.calendarChanges()=callbackFlow<Unit>{
+    val observer=object:ContentObserver(null){
+        override fun onChange(selfChange:Boolean){trySend(Unit)}
+    }
+    val registered=runCatching{
+        contentResolver.registerContentObserver(CalendarContract.CONTENT_URI,true,observer)
+    }.isSuccess
+    trySend(Unit)
+    awaitClose{if(registered)contentResolver.unregisterContentObserver(observer)}
+}.conflate()
+
 @Composable internal fun rememberAgenda(host:MainActivity,now:LocalDateTime):Agenda{
     val today=now.toLocalDate()
     val hide=host.settings.concealEvent
-    val on=host.settings.event && host.hasCalendar()
+    val on=host.settings.event && remember(host.resume){host.hasCalendar()}
+    if(!on)return remember(today){Agenda(today)}
+    val zone=ZoneId.systemDefault()
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var agenda by remember(on,hide,today,host.resume){mutableStateOf(Agenda(today))}
-    LaunchedEffect(on,hide,today,host.resume,lifecycle,now.hour,now.minute/5){
-        if(on)lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
-            val items=withContext(Dispatchers.IO){runCatching{host.readAgenda(today,hide)}.getOrNull()}
-            agenda=Agenda(today,items,items==null)
+    var agenda by remember(hide,today,zone){mutableStateOf(Agenda(today))}
+    LaunchedEffect(hide,today,zone,lifecycle){
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
+            host.calendarChanges().collect {
+                val items=withContext(Dispatchers.IO){runCatching{host.readAgenda(today,zone,hide)}.getOrNull()}
+                agenda=Agenda(today,items,items==null)
+                delay(250) // Coalesce provider notifications from a single sync.
+            }
         }
     }
     return agenda
@@ -166,7 +232,7 @@ internal val LocalAgenda=compositionLocalOf{Agenda(LocalDate.now())}
         }
     }
     Spacer(Modifier.height(10.dp))
-    val events=agenda.items?.filter{it.on(day)}
+    val events=remember(agenda,day){agenda.items?.filter{it.on(day)}}
     when{
         agenda.failed->Note("Couldn’t read the calendar. Check calendar access or open Calendar.")
         events==null->Note("Loading events…")

@@ -8,11 +8,17 @@ class CatalogUpdates {
     val pending get()=full || packages.isNotEmpty()
     val urgent get()=full
 
-    fun refresh(){full=true}
-    fun changed(names:Array<out String>){packages.addAll(names)}
+    fun refresh(){full=true;packages.clear()}
+    fun changed(names:Array<out String>){
+        if(full)return
+        for(name in names){
+            packages.add(name)
+            if(packages.size>8){refresh();return}
+        }
+    }
     fun drain(hasCatalog:Boolean):Set<String>? {
         check(pending)
-        val slice=if(full || !hasCatalog || packages.size>8)null else packages.toSet()
+        val slice=if(full || !hasCatalog)null else packages.toSet()
         full=false
         packages.clear()
         return slice

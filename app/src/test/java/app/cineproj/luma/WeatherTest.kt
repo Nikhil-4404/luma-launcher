@@ -1,6 +1,8 @@
 package app.cineproj.luma
 
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -24,5 +26,67 @@ class WeatherTest {
     }
     @Test(expected=IllegalArgumentException::class) fun staleTimelineCannotBeDisplayedAsTomorrow(){
         nextWeatherHours(LocalDateTime.parse("2027-01-01T00:00"),24){"2026-12-31T23:00"}
+    }
+
+    @Test fun failedRefreshKeepsOnlyTheRequestedCityAndRecovers()=runBlocking {
+        var now=0L
+        var online=true
+        var calls=0
+        val cache=ForecastCache({now}){city->
+            calls++
+            check(online)
+            Forecast(city,20+calls,emptyList())
+        }
+        val first=cache.get("Mumbai")
+        online=false
+        cache.invalidate()
+        val saved=cache.get("Mumbai")
+        assertEquals(first.forecast!!.copy(stale=true),saved.forecast)
+        assertEquals(60_000L,saved.expires)
+        assertEquals(saved,cache.get("Mumbai"))
+        assertEquals(2,calls)
+        now=saved.expires
+        val repeated=cache.get("Mumbai")
+        assertEquals(now+15*60_000L,repeated.expires)
+        assertEquals(first.validUntil,repeated.validUntil)
+        online=true
+        now=repeated.expires
+        val recovered=cache.get("Mumbai").forecast!!
+        assertFalse(recovered.stale)
+        assertEquals(24,recovered.degrees)
+        online=false
+        assertNull(cache.current("London"))
+        assertNull(cache.get("London").forecast)
+        assertNull(cache.current("Mumbai"))
+    }
+
+    @Test fun staleDataCannotSurviveItsDeadlineOrWeatherOff()=runBlocking{
+        var now=0L
+        var online=true
+        val cache=ForecastCache({now}){city->check(online);Forecast(city,25,emptyList())}
+        val deadline=cache.get("Mumbai").validUntil
+        now=deadline-2000L
+        online=false
+        cache.invalidate()
+        assertEquals(deadline,cache.get("Mumbai").expires)
+        assertTrue(cache.current("Mumbai")!!.stale)
+        now=deadline
+        assertNull(cache.current("Mumbai"))
+        assertNull(cache.get("Mumbai").forecast)
+        online=true
+        cache.invalidate()
+        assertNotNull(cache.get("Mumbai").forecast)
+        cache.clear()
+        assertNull(cache.current("Mumbai"))
+    }
+
+    @Test fun ageStopsAtCityMidnightAndFollowsSpringClockJump(){
+        val late=ZonedDateTime.parse("2026-12-31T23:55:00+05:30[Asia/Kolkata]")
+        val evening=late.toLocalDateTime().minusMinutes(15)
+        assertEquals(300_000L,forecastLifetime(evening,late))
+        assertEquals(0L,forecastLifetime(evening,late.plusMinutes(5)))
+        assertEquals(0L,forecastLifetime(evening.minusHours(2),late))
+        val after=ZonedDateTime.parse("2026-03-08T03:10:00-04:00[America/New_York]")
+        assertEquals(100*60_000L,forecastLifetime(LocalDateTime.parse("2026-03-08T01:50:00"),after))
     }
 }

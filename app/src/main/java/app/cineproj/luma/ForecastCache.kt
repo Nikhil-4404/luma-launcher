@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 import org.json.JSONObject
@@ -33,7 +34,7 @@ data class HourForecast(val time:LocalDateTime,val degrees:Int?,val probability:
 data class DayForecast(val date:LocalDate,val low:Int?,val high:Int?,val probability:Int?,val condition:WeatherCondition?)
 data class Forecast(val city:String,val degrees:Int,val days:List<DayForecast>,val condition:WeatherCondition?=null,
     val observed:LocalDateTime?=null,val humidity:Int?=null,val wind:Int?=null,
-    val hours:List<HourForecast> = emptyList(),val zone:ZoneId?=null)
+    val hours:List<HourForecast> = emptyList(),val zone:ZoneId?=null,val stale:Boolean=false)
 
 internal fun weatherReading(value:Double,range:IntRange):Int?=
     value.takeIf {it>=range.first && it<=range.last}?.roundToInt()
@@ -66,7 +67,7 @@ internal fun readForecast(city:String,data:JSONObject):Forecast{
             daily.at("temperature_2m_max",i,-120..80),daily.at("precipitation_probability_max",i,0..100),
             weatherCondition(daily.at("weather_code",i,0..99) ?: -1,1))
     }
-    require(days.first().date==now.toLocalDate())
+    require(days.withIndex().all{(i,d)->d.date==now.toLocalDate().plusDays(i.toLong())})
     return Forecast(city,requireNotNull(weatherReading(current.getDouble("temperature_2m"),-120..80)),days,
         weatherCondition(current.optInt("weather_code",-1),current.optInt("is_day",-1)),observed,
         weatherReading(current.optDouble("relative_humidity_2m"),0..100),
@@ -76,10 +77,20 @@ internal fun readForecast(city:String,data:JSONObject):Forecast{
 internal fun untilNextHour(now:LocalDateTime):Long=
     Duration.between(now,now.plusHours(1).truncatedTo(ChronoUnit.HOURS)).toMillis().coerceAtLeast(60_000L)
 
+private const val MAX_AGE=120*60_000L
+
+internal fun forecastLifetime(observed:LocalDateTime,now:ZonedDateTime):Long{
+    if(observed.toLocalDate()!=now.toLocalDate())return 0
+    val age=Duration.between(ZonedDateTime.ofLocal(observed,now.zone,now.offset),now).toMillis()
+    if(age< -15*60_000L)return 0
+    val midnight=now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+    return minOf(MAX_AGE-age.coerceAtLeast(0),Duration.between(now,midnight).toMillis()).coerceAtLeast(0)
+}
+
 // One city, process memory only. Home and Preview share requests. Callers use
 // the main thread for state and supply a monotonic clock for expiration.
 class ForecastCache(private val now:()->Long,private val fetch:(String)->Forecast) {
-    data class Result(val city:String,val forecast:Forecast?,val expires:Long)
+    data class Result(val city:String,val forecast:Forecast?,val expires:Long,val validUntil:Long)
     private var cached:Result?=null
     private var generation=0
     private val lock=Mutex()
@@ -89,16 +100,44 @@ class ForecastCache(private val now:()->Long,private val fetch:(String)->Forecas
         cached=null
     }
 
+    fun invalidate(){
+        generation++
+        cached=cached?.copy(expires=0)
+    }
+
+    fun current(city:String):Forecast?{
+        val entry=cached?.takeIf{it.city==city && it.validUntil>now()} ?: return null
+        val value=entry.forecast ?: return null
+        if(value.zone!=null && value.observed!=null &&
+            forecastLifetime(value.observed,ZonedDateTime.now(value.zone))==0L)return null
+        return value
+    }
+
     suspend fun get(city:String):Result=lock.withLock {
         require(city.isNotBlank())
-        cached?.takeIf {it.city==city && it.expires>now()}?.let {return@withLock it}
+        if(cached?.city!=city)clear()
+        val previous=cached
+        if(previous!=null && previous.expires>now() &&
+            (previous.forecast==null || current(city)!=null))return@withLock previous
         val request=generation
         val value=withContext(Dispatchers.IO){runCatching {fetch(city)}.getOrNull()}
-        val lifetime=when{
-            value==null -> 15*60_000L
-            value.zone==null -> 120*60_000L
-            else -> untilNextHour(LocalDateTime.now(value.zone))
+        val stamp=now()
+        val local=value?.zone?.let {ZonedDateTime.now(it)}
+        val lifetime=if(local!=null && value?.observed!=null)forecastLifetime(value.observed,local) else MAX_AGE
+        val result=if(value!=null && lifetime>0){
+            val period=if(local!=null)untilNextHour(local.toLocalDateTime()) else MAX_AGE
+            Result(city,value,stamp+minOf(period,lifetime),stamp+lifetime)
+        }else{
+            // Retrying must never extend the lifetime of the last good observation.
+            val old=current(city)
+            val retry=if(previous==null || previous.forecast?.stale==false)60_000L else 15*60_000L
+            if(old==null || previous==null)Result(city,null,stamp+retry,0)
+            else{
+                val at=old.zone?.let {LocalDateTime.now(it)}
+                val hours=if(at==null)old.hours else old.hours.filter{it.time>at}
+                Result(city,old.copy(stale=true,hours=hours),minOf(stamp+retry,previous.validUntil),previous.validUntil)
+            }
         }
-        Result(city,value,now()+lifetime).also {if(request==generation)cached=it}
+        result.also {if(request==generation)cached=it}
     }
 }
