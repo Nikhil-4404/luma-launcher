@@ -488,7 +488,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.6 · Personal build")
+    Group("Luma 0.9.7")
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

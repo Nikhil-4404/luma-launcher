@@ -1,4 +1,4 @@
-# Luma 0.9.6 for Android
+# Luma 0.9.7 for Android
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
@@ -10,6 +10,12 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
   <img src="Screenshots/v081/right-end.png" width="23%" alt="Live horizontal and vertical placement controls">
   <img src="Screenshots/v081/shade-moving.png" width="23%" alt="Clock color preview during a drag">
 </p>
+
+## What changed in 0.9.7
+
+- Builds check locked versions and SHA-256 hashes for dependencies. The build tools and Android lint dependencies have been updated.
+- Official updates must match Luma’s original signing certificate, package, expected version and reviewed Android manifest. Each candidate includes a checksum and verification record.
+- Home behaviour and permissions stay the same. See [how to verify Luma](SECURITY.md) before installing an APK.
 
 ## What changed in 0.9.6
 
@@ -82,14 +88,16 @@ Hold empty wallpaper, then open **Appearance → Home looks**. Try Autumn for a 
 On Windows, install JDK 21 and PowerShell 7. Check that `JAVA_HOME` in `environment.ps1` points to your JDK. In the project root run
 
 ```powershell
-pwsh -NoProfile -File .\build.ps1
+pwsh -NoProfile -File .\build.ps1 -Personal
 ```
 
-The first build downloads Gradle and the Android build tools into `.local`, runs the unit tests and creates a signed `Luma.apk` in the project root. See [build notes](techstack.md) for details and [photo credits](tools/photos.csv) and [font licenses](app/src/main/assets/licenses) for the bundled assets.
+The first build downloads Gradle and the Android build tools into `.local`, runs the unit tests and creates a signed `Luma-local.apk` in the project root. See [build notes](techstack.md) for details and [photo credits](tools/photos.csv) and [font licenses](app/src/main/assets/licenses) for the bundled assets.
 
-**Keep the signing material private.** A fresh checkout creates its own key on first build. To update an existing installation, use its original signing key and password. Keep a private backup of `.local/signing`. Git excludes that directory and the compiled APKs.
+**Keep the signing material private.** Personal builds use a separate key in `.local/development`. They share the official package name and require a separate test device or emulator if you already use the official app. Keep your key for future updates. Only the maintainer can build an official update with the original key.
 
 ## Verification
+
+For 0.9.7, 91 JVM tests passed. Android 10 and 16 emulators accepted clean installs and upgrades from 0.9.6, preserving Home and the settings compared during upgrade. Both rejected a test update signed by an unrelated key. The final permission list and signing certificate match 0.9.6. Physical OPPO installation remains unverified.
 
 For 0.9.6, 25 focused JVM tests passed. Signed updates from 0.9.5 retained Home on Android 10 and 16 emulators. On Android 16, private artwork stayed local through rotation, confirmed matches returned after rotation, and Home cleared an abandoned preview. A legacy style restore made no observed Luma requests. Explicit weather setup returned live conditions. Turning weather off during two slow lookups prevented the forecast connection. Signing identity and permissions matched 0.9.5. Physical OPPO checks remain open.
 
@@ -111,7 +119,7 @@ The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the
 
 ## Update or install
 
-1. Copy **Luma.apk** or the signed **Luma-0.9.6.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+1. Copy **Luma-0.9.7.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
 2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
 3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
 
@@ -203,4 +211,4 @@ Luma supports Android 10 and newer and personal-profile apps. No ads, subscripti
 
 Optional **At a glance** features include local calendar events and online Celsius forecasts. Event titles can be visible on Home. The city name and matching coordinates go to [Open-Meteo](https://open-meteo.com/en/terms) for the forecast. This personal build uses their non-commercial service and GeoNames via Open-Meteo. While visible, Luma refreshes at the next hour in the selected city. Following a failure it retries after one minute and then every 15 minutes. Last known readings expire after two hours or at midnight in the city, whichever comes first. Use **Refresh forecast** for an immediate retry. No GPS access. Clock designs use system and licensed fonts with credits in About.
 
-Keep `.local/signing` private and intact for future updates. Only the APK goes to your phone. See [build notes](techstack.md) for rebuilding.
+Only the APK goes to your phone. See [build notes](techstack.md) for rebuilding.

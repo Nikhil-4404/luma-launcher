@@ -1,7 +1,15 @@
-pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+pluginManagement {
+    repositories {
+        google { content { includeGroupByRegex 'com\\.android(\\..*)?'; includeGroupByRegex 'androidx\\..*'; includeGroupByRegex 'com\\.google\\.testing(\\..*)?' } }
+        mavenCentral()
+    }
+}
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral() }
+    repositories {
+        google { content { includeGroupByRegex 'com\\.android(\\..*)?'; includeGroupByRegex 'androidx\\..*'; includeGroupByRegex 'com\\.google\\.testing(\\..*)?' } }
+        mavenCentral()
+    }
 }
 rootProject.name = "Luma"
 include ':app'

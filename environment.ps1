@@ -21,5 +21,5 @@ $env:ANDROID_PREFS_ROOT=$null
 $env:ANDROID_EMULATOR_USE_SYSTEM_LIBS='0'
 $env:KOTLIN_DAEMON_RUN_FILES_PATH="$root\.local\tmp"
 $env:GRADLE_OPTS="-Dorg.gradle.daemon=false -Dgradle.user.home=$env:GRADLE_USER_HOME -Dkotlin.compiler.execution.strategy=in-process"
-$env:PATH="$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\build-tools\35.0.0;$root\.local\gradle-8.13\bin;$env:PATH"
+$env:PATH="$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\build-tools\36.0.0;$root\.local\gradle-9.9.4\bin;$env:PATH"
 New-Item -Force -ItemType Directory -Path $env:TEMP,$env:HOME,$env:LOCALAPPDATA,$env:ANDROID_HOME,$env:ANDROID_USER_HOME,$env:GRADLE_USER_HOME,$env:ANDROID_AVD_HOME,"$root\.local\dl" | Out-Null

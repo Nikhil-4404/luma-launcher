@@ -4,27 +4,29 @@ $ErrorActionPreference="Stop"
 function Install-LocalArchive($url,$hash,$dest) {
  if(Test-Path -LiteralPath $dest){return}
  $file="$root\.local\dl\"+[IO.Path]::GetFileName($url)
- $algorithm=if($hash.Length -eq 64){"SHA256"}else{"SHA1"}
- if(!(Test-Path $file) -or ((Get-FileHash $file -Algorithm $algorithm).Hash -ne $hash)){
-    curl.exe -fsSL --retry 3 -o $file $url
-    if($LASTEXITCODE -or ((Get-FileHash $file -Algorithm $algorithm).Hash -ne $hash)){throw "Archive check failed for $file"}
+ if($hash -notmatch '^[0-9a-f]{64}$'){throw "Missing SHA-256 pin for $url"}
+ if(!(Test-Path $file) -or ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash)){
+    curl.exe --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o $file $url
+    if($LASTEXITCODE -or ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash)){throw "Archive check failed for $file"}
  }
- New-Item -ItemType Directory -Path $dest -Force | Out-Null
- tar.exe -xf $file -C $dest --strip-components 1
+ $stage="$dest.install-$([guid]::NewGuid().ToString('N'))"
+ New-Item -ItemType Directory -Path $stage -Force | Out-Null
+ tar.exe -xf $file -C $stage --strip-components 1
  if($LASTEXITCODE){throw "Extraction failed for $file"}
+ [IO.Directory]::Move($stage,$dest)
  Write-Output "Installed $dest"
 }
 $base='https://dl.google.com/android/repository'
 if($Emulator -or $Android10){
  if($Android10){
-    Install-LocalArchive "$base/sys-img/android/x86_64-29_r08-windows.zip" 'e4b798d6fcddff90d528d74ef22ce3dd4a2ca798' "$env:ANDROID_HOME\system-images\android-29\default\x86_64"
+    Install-LocalArchive "$base/sys-img/android/x86_64-29_r08-windows.zip" 'b5c3fda1f4b4931c30518d342e4ad5f7464945e0cdced3538d4ff2e12f7bf201' "$env:ANDROID_HOME\system-images\android-29\default\x86_64"
  }else{
-    Install-LocalArchive "$base/sys-img/android/x86_64-36_r02.zip" '829c076e8ff448a336097ae25a355b495ba36e2c' "$env:ANDROID_HOME\system-images\android-36\default\x86_64"
+    Install-LocalArchive "$base/sys-img/android/x86_64-36_r02.zip" 'e1b9d9fb665001ef27b16e57d8762a2d54aec6bff617e17506edb8676667b9da' "$env:ANDROID_HOME\system-images\android-36\default\x86_64"
  }
- Install-LocalArchive "$base/platform-tools_r37.0.3-win.zip" '7fea85bc18d0480bc81d3603952d666f49496e5a' "$env:ANDROID_HOME\platform-tools"
- Install-LocalArchive "$base/emulator-windows_x64-16970787.zip" '7599293267e61ce67423f87848ff8219da09258b' "$env:ANDROID_HOME\emulator"
+ Install-LocalArchive "$base/platform-tools_r37.0.3-win.zip" '89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d' "$env:ANDROID_HOME\platform-tools"
+ Install-LocalArchive "$base/emulator-windows_x64-16970787.zip" 'd069eab462ea1da4a18e21b0887c4f95ea240ffba26a1760db056a6f1b0c0338' "$env:ANDROID_HOME\emulator"
  return
 }
-Install-LocalArchive "$base/platform-36_r02.zip" '2c1a80dd4d9f7d0e6dd336ec603d9b5c55a6f576' "$env:ANDROID_HOME\platforms\android-36"
-Install-LocalArchive "$base/build-tools_r35_windows.zip" 'af059bb67cf7786f45ee0db85e2d24985df1b4b6' "$env:ANDROID_HOME\build-tools\35.0.0"
-Install-LocalArchive 'https://services.gradle.org/distributions/gradle-8.13-bin.zip' '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78' "$root\.local\gradle-8.13"
+Install-LocalArchive "$base/platform-36_r02.zip" '37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e' "$env:ANDROID_HOME\platforms\android-36"
+Install-LocalArchive "$base/build-tools_r36_windows.zip" 'aa1095cb14d83e483818a748a2c06faaeb8e601561b06a356a119a1b2ca280d3' "$env:ANDROID_HOME\build-tools\36.0.0"
+Install-LocalArchive 'https://services.gradle.org/distributions/gradle-9.9.4-bin.zip' 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b' "$root\.local\gradle-9.9.4"

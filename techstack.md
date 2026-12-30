@@ -1,6 +1,6 @@
 # Luma build and storage
 
-One native Android app, `app.cineproj.luma`. Version 0.9.6, code 22. Android 10 minimum (API 29), compile and target API 36. Kotlin 2.2.21 and Compose with BOM 2025.09.01, Material 3, Activity Compose 1.11.0 and Core KTX 1.17.0. Android Gradle Plugin 8.13.2, Gradle 8.13, build tools 35.0.0, Java 21 toolchain and JVM 17 bytecode. JUnit 4.13.2 covers pure logic.
+One native Android app, `app.cineproj.luma`. Version 0.9.7, code 23. Android 10 minimum (API 29), compile and target API 36. Android Gradle Plugin 9.5.3 with [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), Kotlin and Compose compiler 2.5.0, Gradle 9.9.4, build tools 36.0.0, Java 21 toolchain and JVM 17 bytecode. Compose BOM 2025.09.01, Material 3, Activity Compose 1.11.0, Core KTX 1.17.0 and JUnit 4.13.2. This combination passed locally. Gradle and AGP are newer than the fully tested range in the [Kotlin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html).
 
 ## Rebuild on this PC
 
@@ -10,7 +10,9 @@ Use a separate PowerShell process from `D:\cineproj` so the temporary environmen
 pwsh -NoProfile -File .\build.ps1
 ```
 
-The script runs `:app:testDebugUnitTest` and `:app:assembleRelease`, verifies the APK signature, then copies the result to `Luma.apk`. For focused UI checks, `-ReleaseOnly` skips the debug unit suite and retains release signing and manifest checks. Release uses R8 and resource shrinking. Keep `.local/signing` private and intact. The key and password are needed to sign updates accepted by an existing installation. A new key would change the signing identity.
+The maintainer command above requires the original signer. It runs `:app:testDebugUnitTest` and `:app:assembleRelease` with strict dependency verification. R8 and resource shrinking produce an unsigned APK. PowerShell calls the SDK signer separately after inspecting the APK, verifies the result and keeps a versioned copy in `Releases` alongside a checksum and local record. `Luma.apk` points users to the latest verified copy. With dependencies cached, use `-Offline`. See [release safeguards](SECURITY.md).
+
+For an independent checkout use `-Personal` to generate or reuse a private developer key and produce `Luma-local.apk`. Only these personal builds allow `-ReleaseOnly` to skip unit tests. Never run an unreviewed project in an account with access to the official signing material.
 
 `environment.ps1` points to the existing JDK 21.0.11 and puts downloaded SDK components, Gradle home, emulator data and temporary paths under `.local`. Gradle also produces project-local build outputs. Project versions live in the Gradle files. Keep versions explicit and verify updates before changing them. Use `setup.ps1` for missing build tools and `setup.ps1 -Emulator` for the optional API 36 AOSP image and platform tools. The setup script checks upstream archive hashes. `tools/emulator.ps1` launches the headless test emulator on port 5580. For an alternate API 29 test, run `setup.ps1 -Android10` and `tools/emulator.ps1 -Api 29` after stopping the API 36 emulator. Each virtual device has private storage under `.local/avd`.
 

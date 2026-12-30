@@ -1,4 +1,8 @@
-# Luma 0.9.6 acceptance
+# Luma 0.9.7 acceptance
+
+- S10 Pin the build tool downloads and resolved dependencies. Reject unverified files. Check public library versions for advisories before publication.
+- S11 Stop official packaging on missing or mismatched credentials. Separate personal keys, preserve the existing signer, verify a recoverable local copy and reject wrong-key updates.
+- S12 Verify release identity, version progression, Android manifest, backup exclusions, executable entries and alignment. Preserve existing APKs. Require matching tested bytes, reviewed source and version tag for publication.
 
 - S6 Preserve Luma-only artwork through sync and rotation changes. Only return a rotation to the approved image revision on a verified Home link. Never modify Lock during rotation.
 - S7 Require explicit weather confirmation on upgrade and fresh install. Keep consent and city independent of looks, file transfers, editor history and schedules. Allow offline removal of a saved city.

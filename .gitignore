@@ -10,6 +10,8 @@
 *.aab
 *.idsig
 /Releases/
+/Recovery/
+*.dpapi
 
 # Machine settings and signing material
 local.properties
