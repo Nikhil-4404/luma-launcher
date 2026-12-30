@@ -87,8 +87,10 @@ import kotlin.math.*
             2->{
                 PanelGroup{
                     Toggle("Show date",s.date){s.date=it}
-                    Toggle("Weather",s.showWeather){s.showWeather=it}
-                    StudioRow("sun","Weather & calendar",if(s.city.isBlank())"Set up" else s.city){go(Page.DETAILS)}
+                    Toggle("Live weather",host.settings.weatherEnabled){
+                        if(it)go(Page.DETAILS) else host.setWeather("")
+                    }
+                    StudioRow("sun","Weather & calendar",if(host.settings.weatherEnabled)host.settings.city else "Set up"){go(Page.DETAILS)}
                     StudioRow("clock","Tap the time",timeNames[s.timeAction]){go(Page.TIME_ACTION)}
                 }
                 SectionTitle("Smart clock")
@@ -97,7 +99,7 @@ import kotlin.math.*
                     Toggle("Battery percentage",s.showBattery){s.showBattery=it}
                     Toggle("Next alarm",s.showAlarm){s.showAlarm=it}
                 }
-                if(s.showWeather && s.city.isBlank()) Note("The preview uses a sample temperature. Choose a city to see live weather on Home.")
+                Note("Live weather is separate from your style. Turning it off immediately clears the city and forecast.")
                 SectionTitle("Time format")
                 Options(listOf("System","12 hour","24 hour"),s.hour){s.hour=it}
                 if(s.date){

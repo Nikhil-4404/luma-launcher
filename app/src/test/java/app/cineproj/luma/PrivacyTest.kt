@@ -9,6 +9,24 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class PrivacyTest {
+    @Test fun rotationNeedsTheOriginalHomeGrantAndExactPhotoVersion(){
+        for(source in listOf("photo/2","crop/6","catalog/2/55")){
+            assertFalse(rotationCanWrite(true,false,source,"",""))
+            assertTrue(rotationCanWrite(true,true,source,source,""))
+            // A match on the bundled slide does not authorize the underlying image.
+            assertFalse(rotationCanWrite(false,true,source,"catalog/2/3",""))
+            assertFalse(rotationCanWrite(false,true,source,"catalog/2/3",source+"0"))
+            assertFalse(rotationCanWrite(false,false,source,"catalog/2/3",source))
+            assertTrue(rotationCanWrite(false,true,source,"catalog/2/3",source))
+        }
+    }
+
+    @Test fun stylesAndEditorsCannotChangeNetworkOrWallpaperPermission(){
+        val local=setOf("city","showWeather","weatherAllowed","rotationReturn","syncAndroidHome","linkedArtwork","linkedHomeId")
+        val keys=editorKeys+clockKeys+scheduledKeys+fileAppearanceKeys(0)+fileAppearanceKeys(-2)
+        assertTrue(keys.intersect(local).isEmpty())
+    }
+
     @Test fun onlyProviderDocumentsAreAccepted(){
         assertTrue(validDocument("content","com.android.providers.media.documents"))
         assertFalse(validDocument("content",""))

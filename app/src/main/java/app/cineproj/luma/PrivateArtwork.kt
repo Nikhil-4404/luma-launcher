@@ -4,6 +4,9 @@ import java.io.File
 
 internal const val PENDING_LOCK=-6
 
+internal fun rotationCanWrite(enabling:Boolean,linked:Boolean,source:String,current:String,approved:String)=
+    linked && source.isNotEmpty() && source==(if(enabling)current else approved)
+
 internal fun lockSourceAfterCrop(id:Int,target:WallpaperTarget):Int?=when(target){
     WallpaperTarget.HOME,WallpaperTarget.PRIVATE -> null
     WallpaperTarget.LOCK,WallpaperTarget.BOTH -> if(id< -1)-3 else id

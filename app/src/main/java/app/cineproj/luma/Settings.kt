@@ -15,7 +15,7 @@ private val portable = setOf("drawerStart","drawerTransparency","homePins","pinL
     "showBattery","showAlarm","showGreeting",
     "delaySeconds","left","theme","wall","rotationHours","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves",
     "look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap",
-    "drawerNames","drawerGrid","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign","showWeather",
+    "drawerNames","drawerGrid","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign",
     "twoTone","railSize","railHeight","railOffset","railMarker","railZoom","flatIcons","iconLink","followColors","drawerBlur",
     "dockGap","gearSize","gearAlpha","drawerTools")
 private val keepWallpaper = setOf("wall","rotate","rotationHours","saves","dim")
@@ -49,6 +49,7 @@ class Settings(context: Context,source:Settings?=null) {
             if(validGesture(action,fallback)!=action)migration.value.putInt(name,validGesture(action,fallback))
         }
         if("rememberRecent" in old)migration.value.remove("rememberRecent")
+        if("showWeather" in old)migration.value.remove("showWeather")
         if(migration.isInitialized())migration.value.apply()
         val catalog=old["photoCatalog"] as? Int ?: 1
         if(catalog!=PHOTO_CATALOG){
@@ -155,6 +156,14 @@ class Settings(context: Context,source:Settings?=null) {
     var lockSettings by Option(false)
     var lockHidden by Option(false)
     var city by Option("")
+        private set
+    // A legacy city can prefill the form. Only a new submission authorizes a request.
+    private var weatherAllowed by Option(false)
+    val weatherEnabled get()=weatherAllowed && city.isNotBlank()
+    fun setWeather(value:String)=batchUpdate {
+        city=value.trim()
+        weatherAllowed=city.isNotEmpty()
+    }
     var hideStatus by Option(true)
     var hideRail by Option(true)
     var delaySeconds by Option(3)
@@ -176,6 +185,7 @@ class Settings(context: Context,source:Settings?=null) {
     var syncAndroidHome by Option(true)
     var linkedHomeId by Option(0)
     var linkedArtwork by Option("")
+    var rotationReturn by Option("")
     var dim by Option(14)
     var darkText by Option(false)
     var rotate by Option(false)
@@ -210,7 +220,6 @@ class Settings(context: Context,source:Settings?=null) {
     var clockShadow by Option(45)
     var dateFormat by Option(5)
     var dateAlign by Option(0)
-    var showWeather by Option(true)
     var twoTone by Option(false)
     var railSize by Option(15)
     var railHeight by Option(16)
@@ -398,7 +407,6 @@ class Settings(context: Context,source:Settings?=null) {
         clockShadow=num("clockShadow",45,0,100)
         dateFormat=num("dateFormat",5,0,5)
         dateAlign=num("dateAlign",0,0,2)
-        showWeather=j.optBoolean("showWeather",true)
         twoTone=j.optBoolean("twoTone",false)
         railSize=num("railSize",15,10,20)
         railHeight=num("railHeight",16,12,27)

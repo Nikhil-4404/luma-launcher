@@ -240,7 +240,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     var saved by remember {mutableStateOf(false)}
     var chosen by remember {mutableIntStateOf(-1)}
     val theme=page==Page.LOOKS
-    LaunchedEffect(host.pendingPhoto,theme){if(!theme && host.pendingPhoto!=0)chosen=PICKED_PHOTO}
+    val selected=if(!theme && host.pendingPhoto!=0)PICKED_PHOTO else chosen
     val today=s.today()
     val starred=s.favorites
     val ids=if(theme)(0..11).toList() else (0..59).filter{!saved||it.toString() in starred}
@@ -251,21 +251,25 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
             else Column {
                 val sync=host.wallpaperSync
                 Toggle("Sync Android Home",s.syncAndroidHome){
-                    s.syncAndroidHome=it
-                    if(it)sync.applySelection(today) else sync.disconnect()
+                    if(!sync.busy){
+                        s.syncAndroidHome=it
+                        sync.disconnect()
+                    }
                 }
                 if(s.syncAndroidHome){
-                    Note("Home is the default for new images. You can also choose Lock only or Both. Rotation updates Home only.")
+                    Note("Home is the default for new images. Luma only stays private. Rotation follows an existing Home match.")
                     when {
                         sync.busy -> Note("Updating Android Home…")
                         sync.matched(today) -> Note("Android Home is synced.")
                         today!=-1 -> {
                             if(sync.notice.isNotEmpty())Note(sync.notice)
-                            Action("Match Home now","Use the current Luma image on Android Home"){sync.applySelection(today)}
+                            Action("Match Home now","Use the current Luma image on Android Home"){sync.matchHome()}
                         }
                     }
                 }else Note("Luma only is the default. Choose another destination to update Android.")
-                Action("Show phone wallpaper","Follow the current Android background"){host.selectWallpaper(-1);go(Page.HOME)}
+                Action("Show phone wallpaper","Follow the current Android background"){
+                    if(!sync.busy){sync.disconnect();s.rotate=false;s.wall=-1;go(Page.HOME)}
+                }
                 Action(if(host.importing)"Loading…" else "Choose a photo",
                     "Preview it and choose where to apply it"){
                     if(!host.importing && !sync.busy)host.importImage()
@@ -278,12 +282,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
                     Action("Use my last photo"){chosen=-2}
                 }
                 RemovePrivatePhotos(host,-2){go(Page.HOME)}
-                Toggle("Rotate wallpapers",s.rotate){
-                    if(!sync.busy){
-                        s.rotate=it
-                        sync.applySelection(s.today())
-                    }
-                }
+                Toggle("Rotate wallpapers",s.rotate,sync::setRotation)
                 if(s.rotate){
                     Group("Change wallpaper every")
                     Options(listOf("1 hr","3 hr","6 hr","12 hr","Day","Week"),rotationIntervals.indexOf(s.rotationHours)){
@@ -312,10 +311,13 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
             }
         }
     }
-    if(chosen!=-1)key(chosen){
-        val selected=chosen
+    if(selected!=-1)key(selected){
         val busy=host.wallpaperSync.busy
-        var target by remember {mutableStateOf(if(s.syncAndroidHome)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
+        var target by remember {
+            val newImage=selected>=0 || selected==PICKED_PHOTO
+            mutableStateOf(if(s.syncAndroidHome && (newImage || host.wallpaperSync.matched(selected)))
+                WallpaperTarget.HOME else WallpaperTarget.PRIVATE)
+        }
         fun close(){
             if(selected==PICKED_PHOTO)host.discardPendingPhoto()
             chosen=-1
@@ -344,7 +346,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
                             }
                             if(selected>=0)PhotoCredit(host,selected)
                         },raw=frame==defaults){
-                            DestinationPicker(target,!s.syncAndroidHome,!busy){target=it}
+                            DestinationPicker(target,true,!busy){target=it}
                             Button(onClick={
                                 if(source!=null && photo!=null){
                                     val crop=if(frame==defaults)null else WallpaperCrop(source,frame,aspect,photo)
@@ -466,29 +468,27 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
 @Composable private fun WeatherPanel(host:MainActivity,weather:Forecast?,failed:Boolean,retry:()->Unit,forecastFirst:Boolean=false){
     val s=host.settings
     var city by remember(s.city){mutableStateOf(s.city)}
-    val active=s.showWeather && s.city.isNotBlank()
+    val active=s.weatherEnabled
     val refresh=active && s.city==city.trim()
     val quickRetry=refresh && weather?.stale==true && forecastFirst
     if(quickRetry)Primary("Retry now",retry)
     if(active && weather!=null && forecastFirst)WeatherOutlook(weather)
     if(active && weather==null)Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
-    Note("Enter a city to show °C beside your clock. Luma sends the city name and its coordinates to Open-Meteo. No GPS access.")
+    if(!active && s.city.isNotBlank())Note("Weather is off. Confirm your saved city to resume forecasts.")
+    Note("Show weather sends your city and its coordinates to Open-Meteo. No GPS. The service sees your IP and may keep logs with coordinates for up to 90 days.")
     OutlinedTextField(city,{city=it.take(100)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),
         visualTransformation=inputNumbers(),label={LumaText("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
     if(city.isNotBlank() && !quickRetry)Primary(if(refresh) "Refresh forecast" else "Show weather"){
-        if(refresh)retry() else {
-            s.city=city.trim()
-            s.showWeather=true
-        }
+        if(refresh)retry() else host.setWeather(city)
     }
-    if(s.city.isNotBlank())Action("Turn off weather"){s.city="";s.showWeather=false;city=""}
+    if(s.city.isNotBlank())Action(if(active)"Turn off weather" else "Forget saved city"){host.setWeather("");city=""}
     if(active && weather!=null && !forecastFirst)WeatherOutlook(weather)
     Action("Weather data by Open-Meteo","City data from GeoNames · Open provider website"){
         host.open(Intent(Intent.ACTION_VIEW,Uri.parse("https://open-meteo.com/")))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.5 · Personal build")
+    Group("Luma 0.9.6 · Personal build")
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

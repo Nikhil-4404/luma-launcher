@@ -1,4 +1,4 @@
-# Luma 0.9.5 for Android
+# Luma 0.9.6 for Android
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
@@ -10,6 +10,13 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
   <img src="Screenshots/v081/right-end.png" width="23%" alt="Live horizontal and vertical placement controls">
   <img src="Screenshots/v081/shade-moving.png" width="23%" alt="Clock color preview during a drag">
 </p>
+
+## What changed in 0.9.6
+
+- **Luma only** remains private through rotation and sync changes. Choose **Match Home now** to send the current artwork to Android.
+- **Live weather** needs confirmation once after upgrading. Open **Clock → Details → Weather & calendar** and tap **Show weather** to resume. A saved city is available to confirm or forget. Applying a style cannot restart weather.
+- **Turn off weather** clears the saved city and forecast, stops retries and prevents the next request. A request already sent cannot be recalled. Open-Meteo sees the connecting IP and may retain troubleshooting logs containing coordinates for up to 90 days under its [privacy terms](https://open-meteo.com/en/terms).
+- Leaving a photo preview before applying it discards the temporary copy. The original stays in your photo library.
 
 ## What changed in 0.9.5
 
@@ -84,6 +91,8 @@ The first build downloads Gradle and the Android build tools into `.local`, runs
 
 ## Verification
 
+For 0.9.6, 25 focused JVM tests passed. Signed updates from 0.9.5 retained Home on Android 10 and 16 emulators. On Android 16, private artwork stayed local through rotation, confirmed matches returned after rotation, and Home cleared an abandoned preview. A legacy style restore made no observed Luma requests. Explicit weather setup returned live conditions. Turning weather off during two slow lookups prevented the forecast connection. Signing identity and permissions matched 0.9.5. Physical OPPO checks remain open.
+
 For 0.9.5, 68 focused JVM tests passed. The signed upgrade from 0.9.4 kept Luma as Home on Android 10 and 16 emulators. On Android 16, a saved JPEG reopened in the crop editor. Canceling preserved both wallpapers. The signing certificate and permission list match 0.9.4.
 
 During development, the Android 16 emulator showed changes to alarms, battery readings and calendar events. Tests used sample events in the Android calendar provider. The emulator’s Calendar widget crashed twice during setup. Luma stayed open. Live Mumbai weather recovered automatically after reconnecting. A short drawer timing comparison improved on the emulator. Physical OPPO performance and battery life remain unmeasured.
@@ -102,7 +111,7 @@ The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the
 
 ## Update or install
 
-1. Copy **Luma.apk** or the signed **Luma-0.9.5.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+1. Copy **Luma.apk** or the signed **Luma-0.9.6.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
 2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
 3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
 
@@ -112,9 +121,9 @@ Choose **Home only**, **Lock only** or **Both** in Wallpapers, Themes or the loc
 
 **Sync Android Home** is on by default. Daily rotation and Match Home now update Home only. With sync off, **Luma only** is the default in Wallpapers and Themes. You can still choose an Android destination for an individual image.
 
-Installing this update leaves your current wallpaper in place. To share an existing Luma image, hold blank wallpaper and choose **Wallpaper → Match Home now** once. Future choices sync automatically. You can also simply apply a new wallpaper or theme.
+Installing this update leaves your current wallpaper in place. To share an existing Luma image, hold blank wallpaper and choose **Wallpaper → Match Home now**. Rotation follows a confirmed link. Matching a rotating slide never authorizes a private photo underneath it.
 
-To keep future artwork private, turn off **Wallpaper → Sync Android Home** before choosing an image. Turning it off leaves Android’s last image in place. Turning it back on applies the current Luma image. If you change the background in Android, automatic rotation stops writing to Android until you match again or apply new artwork.
+Choose **Luma only** for a private image. Turning **Sync Android Home** off or on leaves Android’s last image in place. If you change the background in Android, automatic rotation stops writing to Android until you match again or apply new artwork to Home.
 
 Swipe up and tap the **gear above Search**, or hold blank wallpaper. In **Drawer & alphabet → Buttons**, turn on **Settings gear on Home** for direct access.
 

@@ -17,6 +17,12 @@ class HomeWallpaperSync(private val app:LumaApplication){
     private val manager by lazy { WallpaperManager.getInstance(app) }
     private val scope=MainScope()
     private val gate=Mutex()
+    // A confirmed Apply might still be consuming the picked file when Home is pressed.
+    fun discardPickerFile(){
+        scope.launch(start=CoroutineStart.UNDISPATCHED){
+            gate.withLock { File(app.cacheDir,"picked.jpg").delete() }
+        }
+    }
     private var revision=0
     var busy by mutableStateOf(false)
         private set
@@ -37,13 +43,28 @@ class HomeWallpaperSync(private val app:LumaApplication){
         busy=false
         s.linkedHomeId=0
         s.linkedArtwork=""
+        s.rotationReturn=""
         notice=reason
     }
 
-    // Called only for an explicit wallpaper choice, enabling sync or Match Home now.
-    fun applySelection(id:Int){
-        if(!s.syncAndroidHome || id==-1){disconnect();return}
-        submit(id,null)
+    fun matchHome(){
+        if(busy)return
+        val id=s.today()
+        if(s.syncAndroidHome && id!=-1)submit(id,null)
+    }
+
+    fun setRotation(enabled:Boolean){
+        if(busy || s.rotate==enabled)return
+        // Only an already linked version may return after a rotation. Matching
+        // a bundled slide never grants access to the underlying personal photo.
+        val original=source(s.wall)
+        val linked=s.syncAndroidHome && s.linkedHomeId>0
+        val allowed=rotationCanWrite(enabled,linked,original,s.linkedArtwork,s.rotationReturn)
+        s.rotationReturn=if(enabled && allowed)original else ""
+        s.rotate=enabled
+        val id=s.today()
+        if(!allowed || id==-1)disconnect()
+        else if(!matched(id))submit(id,s.linkedHomeId)
     }
 
     // A resume can verify a link or advance an established daily rotation.
@@ -56,7 +77,7 @@ class HomeWallpaperSync(private val app:LumaApplication){
         if(seen!=revision || busy)return
         if(current!=expected){
             disconnect("Android Home changed or could not be checked. Tap Match Home now to reconnect.")
-        }else if(s.rotate && !matched(id)){
+        }else if(s.rotate && id>=0 && id==s.today() && !matched(id)){
             submit(id,expected)
         }
     }
@@ -105,6 +126,7 @@ class HomeWallpaperSync(private val app:LumaApplication){
                 }
                 if(target!=WallpaperTarget.LOCK){
                     if(done!=null){
+                        s.rotationReturn=""
                         if(theme!=null)s.preset(theme,selected,paired)
                         else{
                             s.wall=selected

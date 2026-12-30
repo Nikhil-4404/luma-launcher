@@ -25,7 +25,7 @@ fun hexLabel(c:Color)="#%06X".format(c.toArgb() and 0xffffff)
 
 val clockKeys=setOf("style","scale","detailScale","posX","posY","date","hour","dateFormat","dateAlign",
     "showBattery","showAlarm","showGreeting",
-    "showWeather","clockColor","autoText","darkText","twoTone","clockGlass","glassBlur","glassAlpha","clockShadow","fontSpec")
+    "clockColor","autoText","darkText","twoTone","clockGlass","glassBlur","glassAlpha","clockShadow","fontSpec")
 val iconKeys=setOf("iconMode","iconShape","iconColor","drawerIconSize","drawerNames","iconChoices","iconPack",
     "icons","pinSize","iconLink","flatIcons","iconGap","dockGap","dockGlass","glassBlur","glassAlpha")
 val colorKeys=setOf("accentColor","clockColor","iconColor","appColor","railColor","followColors","autoText")
@@ -44,7 +44,6 @@ fun Settings.selectLook(index:Int,active:List<Entry>){
     detailScale=when(index){2,4->100;3->135;else->118}
     dateFormat=when(index){2->2;3->0;4->3;5->1;else->0}
     clockShadow=if(index==4)0 else 40
-    showWeather=index==1 || index==5
     val ui=when(index){2->Face.DM_MONO;3->Face.PIXELIFY;4->Face.OUTFIT;else->Face.GOOGLE}
     applyFonts(FontSet(ui,spec.face,if(index==3)ui else Face.GOOGLE))
     homeGear=false;hideStatus=true;hideRail=index!=2;left=false;railSize=13;railHeight=18;railOffset=53

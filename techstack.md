@@ -1,6 +1,6 @@
 # Luma build and storage
 
-One native Android app, `app.cineproj.luma`. Version 0.9.5, code 21. Android 10 minimum (API 29), compile and target API 36. Kotlin 2.2.21 and Compose with BOM 2025.09.01, Material 3, Activity Compose 1.11.0 and Core KTX 1.17.0. Android Gradle Plugin 8.13.2, Gradle 8.13, build tools 35.0.0, Java 21 toolchain and JVM 17 bytecode. JUnit 4.13.2 covers pure logic.
+One native Android app, `app.cineproj.luma`. Version 0.9.6, code 22. Android 10 minimum (API 29), compile and target API 36. Kotlin 2.2.21 and Compose with BOM 2025.09.01, Material 3, Activity Compose 1.11.0 and Core KTX 1.17.0. Android Gradle Plugin 8.13.2, Gradle 8.13, build tools 35.0.0, Java 21 toolchain and JVM 17 bytecode. JUnit 4.13.2 covers pure logic.
 
 ## Rebuild on this PC
 

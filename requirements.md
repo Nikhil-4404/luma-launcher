@@ -1,4 +1,9 @@
-# Luma 0.9.5 acceptance
+# Luma 0.9.6 acceptance
+
+- S6 Preserve Luma-only artwork through sync and rotation changes. Only return a rotation to the approved image revision on a verified Home link. Never modify Lock during rotation.
+- S7 Require explicit weather confirmation on upgrade and fresh install. Keep consent and city independent of looks, file transfers, editor history and schedules. Allow offline removal of a saved city.
+- S8 Revoke weather across Home and Preview on disable or city change. Disconnect active work, prevent the next step and discard late results and retries.
+- S9 Discard unapplied photo previews on leaving Wallpapers or returning Home, including late imports. Preserve picker returns, accepted writes and source files.
 
 - Q4 Reverse an interrupted drawer animation from its current position, support immediate settling with Motion Off and retain the hidden alphabet's touch target. Bound package batches and defer new catalog work while stopped.
 - Q5 Share battery and alarm readings between visible clocks. Observe calendar changes while resumed, with a bounded query covering both local and all-day dates. Honor event title concealment after every refresh.

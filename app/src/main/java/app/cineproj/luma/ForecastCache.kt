@@ -1,6 +1,8 @@
 package app.cineproj.luma
 
 import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.EmptyCoroutineContext
+import java.net.HttpURLConnection
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -87,6 +89,36 @@ internal fun forecastLifetime(observed:LocalDateTime,now:ZonedDateTime):Long{
     return minOf(MAX_AGE-age.coerceAtLeast(0),Duration.between(now,midnight).toMillis()).coerceAtLeast(0)
 }
 
+// One grant shared by Home and Preview. Re-enabling the same city creates a new grant.
+internal class WeatherSession(val city:String){
+    val cache=ForecastCache(android.os.SystemClock::elapsedRealtime){forecast()}
+    @Volatile private var revoked=false
+    @Volatile private var active:HttpURLConnection?=null
+
+    fun revoke(){
+        revoked=true
+        cache.clear()
+        // Some Android transports block in disconnect. Never wait for them on Home.
+        val conn=active ?: return
+        Dispatchers.IO.dispatch(EmptyCoroutineContext){runCatching {conn.disconnect()}}
+    }
+
+    // The cache mutex serializes both steps. Register before the final grant check
+    // so revocation either stops this step or sees its connection.
+    internal fun <T> withConnection(conn:HttpURLConnection,read:()->T):T{
+        active=conn
+        try{
+            check(!revoked)
+            val result=read()
+            check(!revoked)
+            return result
+        }finally{
+            active=null
+            conn.disconnect()
+        }
+    }
+}
+
 // One city, process memory only. Home and Preview share requests. Callers use
 // the main thread for state and supply a monotonic clock for expiration.
 class ForecastCache(private val now:()->Long,private val fetch:(String)->Forecast) {
@@ -122,6 +154,7 @@ class ForecastCache(private val now:()->Long,private val fetch:(String)->Forecas
         val request=generation
         val value=withContext(Dispatchers.IO){runCatching {fetch(city)}.getOrNull()}
         val stamp=now()
+        if(request!=generation)return@withLock Result(city,null,stamp,stamp)
         val local=value?.zone?.let {ZonedDateTime.now(it)}
         val lifetime=if(local!=null && value?.observed!=null)forecastLifetime(value.observed,local) else MAX_AGE
         val result=if(value!=null && lifetime>0){
@@ -138,6 +171,6 @@ class ForecastCache(private val now:()->Long,private val fetch:(String)->Forecas
                 Result(city,old.copy(stale=true,hours=hours),minOf(stamp+retry,previous.validUntil),previous.validUntil)
             }
         }
-        result.also {if(request==generation)cached=it}
+        result.also {cached=it}
     }
 }

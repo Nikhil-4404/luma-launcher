@@ -3,10 +3,58 @@ package app.cineproj.luma
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 
 class WeatherTest {
+    private class FakeConnection:HttpURLConnection(URL("https://example.invalid")){
+        val closed=CountDownLatch(1)
+        override fun disconnect(){closed.countDown()}
+        override fun usingProxy()=false
+        override fun connect()=Unit
+    }
+
+    @Test fun revocationDisconnectsAndBlocksSecondStepEvenAfterSameCityReenabled(){
+        val old=WeatherSession("Mumbai")
+        val first=FakeConnection()
+        assertThrows(IllegalStateException::class.java){
+            old.withConnection(first){
+                old.revoke()
+                assertTrue(first.closed.await(5,TimeUnit.SECONDS))
+            }
+        }
+        var attempts=0
+        assertThrows(IllegalStateException::class.java){
+            old.withConnection(FakeConnection()){attempts++}
+        }
+        assertEquals(0,attempts)
+        WeatherSession("Mumbai").withConnection(FakeConnection()){attempts++}
+        assertEquals(1,attempts)
+    }
+
+    @Test fun clearingDuringFetchDiscardsLateResultForCallerAndCache()=runBlocking{
+        val started=CompletableDeferred<Unit>()
+        val finish=CountDownLatch(1)
+        val cache=ForecastCache({0L}){city->
+            started.complete(Unit)
+            check(finish.await(5,TimeUnit.SECONDS))
+            Forecast(city,27,emptyList())
+        }
+        val pending=async {cache.get("Mumbai")}
+        withTimeout(5000){started.await()}
+        cache.clear()
+        finish.countDown()
+        assertNull(pending.await().forecast)
+        assertNull(cache.current("Mumbai"))
+    }
+
     @Test fun hourlyStripStartsWithTheNextCityHourAndKeepsProviderOffsets(){
         val start=LocalDateTime.parse("2026-12-31T00:00")
         val now=start.plusHours(23).plusMinutes(45)

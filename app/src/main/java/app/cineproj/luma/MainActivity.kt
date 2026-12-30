@@ -41,11 +41,18 @@ import kotlin.math.roundToInt
 // resolution should create the real Home task, including after changing defaults.
 class LumaApplication : android.app.Application(){
     val options by lazy { Settings(this) }
-    val forecasts=ForecastCache(SystemClock::elapsedRealtime,::forecast)
+    internal var weather by mutableStateOf<WeatherSession?>(null)
+        private set
+    fun setWeather(city:String){
+        weather?.revoke()
+        options.setWeather(city)
+        weather=if(options.weatherEnabled)WeatherSession(options.city) else null
+    }
     val wallpaperSync by lazy { HomeWallpaperSync(this) }
     var importing by mutableStateOf(false)
     override fun onCreate(){
         super.onCreate()
+        if(options.weatherEnabled)weather=WeatherSession(options.city)
         // A new process has no pending editor. Sweep imports interrupted by process death.
         temporaryArtwork(filesDir,cacheDir).forEach { it.delete() }
     }
@@ -57,6 +64,7 @@ open class MainActivity : ComponentActivity() {
     val access=DeviceAccess(this)
     val preview get()=this is PreviewActivity
     val wallpaperSync get()=(application as LumaApplication).wallpaperSync
+    fun setWeather(city:String)=(application as LumaApplication).setWeather(city)
     val icons=SmallImages<String>(8){id->
         packageManager.getActivityIcon(checkNotNull(ComponentName.unflattenFromString(id))).toBitmap(96,96)
     }
@@ -128,9 +136,13 @@ open class MainActivity : ComponentActivity() {
     val photoFile get()=File(filesDir,"photo.jpg")
     val lockFile get()=File(filesDir,"lock.jpg")
     var pendingPhoto by mutableIntStateOf(0)
+        private set
+    private var photoGeneration=0
     fun discardPendingPhoto(){
+        photoGeneration++
+        if(pendingPhoto==0)return
         pendingPhoto=0
-        File(cacheDir,"picked.jpg").delete()
+        wallpaperSync.discardPickerFile()
         forgetArt()
     }
     private val chooseImage=registerForActivityResult(OpenDocument()){uri -> importPhoto(uri,false)}
@@ -157,6 +169,8 @@ open class MainActivity : ComponentActivity() {
     fun importLock()=openPicker{chooseLock.launch(arrayOf("image/*"))}
     private fun importPhoto(uri:Uri?,lock:Boolean){
         if(uri==null || importing || wallpaperSync.busy)return
+        if(!lock && currentPage.value!=Page.WALLS)return
+        val generation=photoGeneration
         val draft=if(lock)lockSession ?: return else null
         val app=application as LumaApplication
         app.importing=true
@@ -191,11 +205,21 @@ open class MainActivity : ComponentActivity() {
                         output.delete()
                     }
                 }}
-            }finally{app.importing=false}
+            }finally{
+                app.importing=false
+                if(!lock && (generation!=photoGeneration || currentPage.value!=Page.WALLS || !isActive)){
+                    wallpaperSync.discardPickerFile()
+                }
+            }
+            if(generation!=photoGeneration){
+                result.getOrNull()?.recycle()
+                return@launch
+            }
             result.onSuccess { photo->
                 if(photo==null){
+                    if(currentPage.value!=Page.WALLS)return@launch
                     forgetArt()
-                    pendingPhoto++
+                    pendingPhoto=++photoGeneration
                 }else if(draft!=null && draft===lockSession && currentPage.value==Page.LOCK){
                     draft.photo=photo
                     draft.options.lockArt=PENDING_LOCK
@@ -295,11 +319,6 @@ open class MainActivity : ComponentActivity() {
         return settings.timeAction!=0 && alarms()
     }
 
-    fun selectWallpaper(id:Int){
-        settings.wall=id
-        settings.rotate=false
-        wallpaperSync.applySelection(id)
-    }
     private fun openArtwork(id:Int)=applicationContext.openWallpaper(id)
     private var saveSource:Int?=null
     private val saveImage=registerForActivityResult(CreateDocument("image/jpeg")){uri ->
@@ -427,6 +446,7 @@ open class MainActivity : ComponentActivity() {
     }
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent)
+        discardPendingPhoto()
         // Reset navigation before invalidating access. A protected editor must
         // never prompt again just because Android delivered the Home intent.
         currentPage.value=Page.HOME
@@ -458,6 +478,7 @@ open class MainActivity : ComponentActivity() {
         resume++
     }
     override fun onStop(){
+        discardPendingPhoto()
         access.lock()
         super.onStop()
     }
@@ -468,16 +489,16 @@ open class MainActivity : ComponentActivity() {
     }
 }
 
-private fun fetch(url:String):JSONObject{
+private fun WeatherSession.fetch(url:String):JSONObject{
     val conn=URL(url).openConnection() as HttpsURLConnection
     conn.connectTimeout=7000;conn.readTimeout=8000
     conn.instanceFollowRedirects=false
-    return try {
+    return withConnection(conn){
         require(conn.responseCode==200 && conn.contentLengthLong<=WEATHER_BYTES)
         conn.inputStream.use {JSONObject(String(it.readLimited(WEATHER_BYTES),Charsets.UTF_8))}
-    }finally{conn.disconnect()}
+    }
 }
-fun forecast(city:String):Forecast{
+internal fun WeatherSession.forecast():Forecast{
     val point=fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+Uri.encode(city))
         .getJSONArray("results").getJSONObject(0)
     val lat=point.getDouble("latitude")

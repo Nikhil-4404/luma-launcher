@@ -121,7 +121,7 @@ internal fun readCredits(context:android.content.Context):List<Credit?> {
     PhotoCredit(host,wall)
     val busy=host.wallpaperSync.busy
     var target by remember(index){mutableStateOf(if(s.syncAndroidHome)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
-    DestinationPicker(target,!s.syncAndroidHome,!busy){target=it}
+    DestinationPicker(target,true,!busy){target=it}
     if(target==WallpaperTarget.LOCK)Note("Only the image changes. Home keeps its theme and fonts.")
     else Toggle("Use "+theme.pack+" fonts",paired){paired=it}
     Button(onClick={

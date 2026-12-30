@@ -53,7 +53,7 @@ import org.json.JSONObject
         }}
         val customIcons=s.iconPack.isNotEmpty() || s.overrides.isNotEmpty()
         var keepIcons by remember(name){mutableStateOf(index!=null && customIcons)}
-        var target by remember(name){mutableStateOf(if(!undo && s.syncAndroidHome)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
+        var target by remember(name){mutableStateOf(if(!undo && s.syncAndroidHome && draft.wall>=0)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
         val canChange=draft.today()!=-1
         var keep by remember(name){mutableStateOf(!canChange)}
         val preview=remember(keep,keepIcons,draft){Settings(host,draft).apply{
@@ -95,7 +95,7 @@ import org.json.JSONObject
                     Toggle("Keep my icons",keepIcons){keepIcons=it}
                     if(!canChange)Note("This look uses your current wallpaper.")
                     if(!keep && preview.rotate)Note("Applies today’s image and keeps this look’s rotation schedule on Home.")
-                    if(draft.showWeather && s.city.isBlank())Note("Sample temperature. Choose a city in At a glance to enable weather.")
+                    if(!s.weatherEnabled && draft.look in listOf(1,5))Note("Sample temperature. Choose a city in At a glance to enable weather.")
                     if(index!=null && draft.homePins && s.pinned.isEmpty() && draft.pinned.isNotEmpty())
                         Note("Suggested favorites are shown. Change them under Layout → Favorites.")
                 }
