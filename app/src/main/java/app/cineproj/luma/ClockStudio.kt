@@ -88,7 +88,7 @@ import kotlin.math.*
                 PanelGroup{
                     Toggle("Show date",s.date){s.date=it}
                     Toggle("Live weather",host.settings.weatherEnabled){
-                        if(it)go(Page.DETAILS) else host.setWeather("")
+                        if(it)go(Page.DETAILS) else host.setWeather(null)
                     }
                     StudioRow("sun","Weather & calendar",if(host.settings.weatherEnabled)host.settings.city else "Set up"){go(Page.DETAILS)}
                     StudioRow("clock","Tap the time",timeNames[s.timeAction]){go(Page.TIME_ACTION)}

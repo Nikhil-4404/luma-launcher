@@ -202,7 +202,7 @@ private fun FontSet.withFace(part:Part,face:Face?)=when(part){
                         ClockText(s.style,time,now.dayOfWeek.name.take(3),
                             (42f*s.scale/100f).coerceAtMost(64f),Color.White,Modifier.heightIn(max=94.dp))
                         val date=now.format(DateTimeFormatter.ofPattern("EEE d MMM"))
-                        LumaText((if(s.style==18)"$time   " else "")+date+"    ·    24°",
+                        LumaText((if(s.style==18)"$time   " else "")+date+"    ·    ${displayTemperature(24.0,host.settings.fahrenheit)}°",
                             fontSize=(.15f*s.detailScale).coerceIn(11f,22f).sp,maxLines=1,fit=true)
                     }
                     1->{

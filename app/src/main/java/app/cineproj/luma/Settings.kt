@@ -15,7 +15,7 @@ private val portable = setOf("drawerStart","drawerTransparency","homePins","pinL
     "showBattery","showAlarm","showGreeting",
     "delaySeconds","left","theme","wall","rotationHours","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves",
     "look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap",
-    "drawerNames","drawerGrid","drawerColumns","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign",
+    "drawerNames","twoLineNames","drawerGrid","drawerColumns","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign",
     "twoTone","railSize","railHeight","railOffset","railMarker","railZoom","flatIcons","iconLink","followColors","drawerBlur",
     "dockGap","gearSize","gearAlpha","drawerTools")
 internal val keepWallpaper = setOf("wall","rotate","rotationHours","saves","dim")
@@ -33,6 +33,7 @@ class Settings(context: Context,source:Settings?=null) {
     internal var beforeChange:(()->Unit)?=null
     internal fun snapshot()=editorKeys.associateWith {options.getValue(it).read()}
     internal fun differences(changes:Map<String,Any>)=changes.filter {(key,value)->options.getValue(key).read()!=value}
+    internal fun appearanceValue(name:String):Any=options.getValue(name).read()
     internal fun loadDraft(values:Map<String,Any>){
         check(draft)
         values.forEach {(name,value)->options.getValue(name).assign(name,value)}
@@ -156,6 +157,8 @@ class Settings(context: Context,source:Settings?=null) {
     var concealEvent by Option(false)
     var lockSettings by Option(false)
     var lockHidden by Option(false)
+    var fahrenheit by Option(false)
+    var windMph by Option(false)
     var city by Option("")
         private set
     var weatherPlaceId by Option(0)
@@ -206,6 +209,32 @@ class Settings(context: Context,source:Settings?=null) {
     var hidden by Option("")
     var saves by Option("")
     var aliases by Option("{}")
+    // These personal choices stay on this device, independent of looks and style files.
+    private var appStyleJson by Option("{}")
+    internal val appStyles by derivedStateOf {
+        runCatching {
+            val json=JSONObject(appStyleJson)
+            json.keys().asSequence().associateWith {id->
+                val item=json.optJSONObject(id)
+                AppStyle.checked(item?.optInt("size"),item?.optInt("color"))
+            }
+        }.getOrDefault(emptyMap())
+    }
+    internal fun setAppStyle(id:String,style:AppStyle){
+        val json=JSONObject(appStyleJson)
+        if(style==AppStyle())json.remove(id)
+        else json.put(id,JSONObject().put("size",style.size).put("color",style.color))
+        appStyleJson=json.toString()
+    }
+    internal fun resetAppAppearance(id:String)=batchUpdate {
+        aliases=JSONObject(names()-id).toString()
+        setChoice(id,"")
+        setAppStyle(id,AppStyle())
+    }
+    internal fun moveToFolder(id:String,updated:FavoriteGroups)=batchUpdate {
+        if(id !in pinned)pins=(pinned+id).joinToString("|")
+        pinGroups=updated.encode()
+    }
     var look by Option(-1)
     var accentColor by Option(0)
     var clockColor by Option(0)
@@ -217,6 +246,7 @@ class Settings(context: Context,source:Settings?=null) {
     var drawerIconSize by Option(33)
     var iconGap by Option(14)
     var drawerNames by Option(true)
+    var twoLineNames by Option(false)
     var clockGlass by Option(false)
     var dockGlass by Option(false)
     var glassAlpha by Option(22)
@@ -404,6 +434,7 @@ class Settings(context: Context,source:Settings?=null) {
         drawerIconSize=num("drawerIconSize",33,24,64)
         iconGap=num("iconGap",14,0,30)
         drawerNames=j.optBoolean("drawerNames",true)
+        twoLineNames=j.optBoolean("twoLineNames",false)
         clockGlass=j.optBoolean("clockGlass",false)
         dockGlass=j.optBoolean("dockGlass",false)
         glassAlpha=num("glassAlpha",22,5,85)

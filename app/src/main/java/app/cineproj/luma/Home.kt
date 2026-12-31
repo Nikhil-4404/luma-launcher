@@ -99,6 +99,8 @@ val warm=Color(0xffffc08c)
                 weather=forecasts.current(city)
                 val result=forecasts.get(city)
                 if(app.weather!==grant)break
+                // Replace a previous version's search text only after the saved ID resolves.
+                grant.selectedName?.let {if(s.city!=it)s.setWeather(it,grant.placeId)}
                 weather=result.forecast
                 weatherError=result.forecast==null
                 delay((result.expires-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1L))
@@ -475,8 +477,9 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
     val sample=preview && !host.settings.weatherEnabled && s.look in listOf(1,5)
     val weatherVisible=host.settings.weatherEnabled || sample
     val credit=weather!=null && host.settings.weatherEnabled
-    val degrees=weather?.let{if(it.stale)"~${it.degrees}°" else "${it.degrees}°"}
-        ?: if(sample)"24°" else if(failed)"Retry" else "…"
+    val degrees=(weather?.degrees ?: if(sample)24.0 else null)?.let {
+        (if(weather?.stale==true)"~" else "")+displayTemperature(it,host.settings.fahrenheit)+"°"
+    } ?: if(failed)"Retry" else "…"
     val condition=if(sample)WeatherCondition.SUN else weather?.condition
     val weatherTap=if(edit)Modifier else Modifier.clickable(onClick=onForecast)
     val dateTap=if(edit)Modifier else Modifier.clickable{if(s.event)onAgenda() else host.calendarView()}

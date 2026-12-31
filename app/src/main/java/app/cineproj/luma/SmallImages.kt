@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,11 +21,13 @@ class SmallImages<K:Any>(megabytes:Int,private val load:(K)->Bitmap?) {
     private var revision by mutableIntStateOf(0)
     private var trims=0
 
-    @Composable fun image(id:K):ImageBitmap? {
+    @Composable fun image(id:K,resumeAt:Long=0L):ImageBitmap? {
         val version=revision
         return key(id,version){
             val hit=remember {cache.get(id)}
             hit ?: produceState<ImageBitmap?>(null){
+                // Lazy rows that disappear during a fast jump cancel before decoding.
+                if(resumeAt>0L)delay(resumeAt-android.os.SystemClock.uptimeMillis())
                 val lane=lanes[Math.floorMod(id.hashCode(),lanes.size)]
                 val generation=trims
                 value=lane.withLock {

@@ -1,4 +1,12 @@
-# Luma 1.0.1 acceptance
+# Luma 1.0.2 acceptance
+
+- H16 Prioritize exact visible names over exact original names. Show matching original names and highlighted text, allow clearing the query, and leave ambiguous duplicate results open for explicit selection.
+- H17 Reserve a separate area for drawer tools in every alignment. Support optional two-line names and adapt grid lettering to cell width in both the drawer and Search.
+- H18 Allow pinning directly into existing or new folders. Long-press options can override icon size and label color or reset one app’s appearance without changing its pins, folder, privacy or other apps.
+- V14 Restore phone wallpaper mode without writing Android Home or Lock. Keep current artwork if a referenced personal image is unavailable. Keeping icons retains sizes, linkage, spacing and label choices.
+- V15 Group appearance file changes by category with current and proposed values. Leave gestures unchecked initially. Apply only selected portable changes and keep per-app overrides and weather data private.
+- G4 Resolve a selected city by ID after restart. Retain the returned name for new choices. Offer independent temperature and wind units locally. Show observation time and last successful refresh separately.
+- Q7 Stop stopwatch redraws while paused in the background. During alphabet scrubbing, postpone new uncached icon work for transient rows. Measure scrolling and large image behavior with labeled fixtures.
 
 - H14 Keyboard search must ignore empty and normalized blank queries. Exact visible or original names precede prefixes, then substrings and the existing fallback for typos. Hidden apps remain excluded.
 - H15 Offer 3–6 columns in drawer preview, drawer, search and suggestion rows. Use four by default. Persist the choice and maintain valid alphabet jumps.

@@ -18,7 +18,7 @@ internal val Page.editable get()=when(this){
 }
 
 private val drawerKeys=setOf("drawerStart","drawerTransparency","drawerBlur","drawerGrid","drawerColumns","drawerTools",
-    "drawerNames","textSize","rowHeight","left","hideRail","delaySeconds","railColor","railOffset","appColor",
+    "drawerNames","twoLineNames","textSize","rowHeight","left","hideRail","delaySeconds","railColor","railOffset","appColor",
     "railSize","railHeight","railZoom","railMarker","gearSize","gearAlpha","homeGear","icons")
 private val favoriteKeys=setOf("homePins","pinLayout","pinX","pinY","pinSize","pinLabels","pinText",
     "pinColumns","dockGap","dockGlass","dockShape","dockOpacity")

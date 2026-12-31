@@ -1,6 +1,6 @@
 # Luma privacy policy
 
-Updated 31 December 2026 · Luma 1.0.1
+Updated 1 January 2027 · Luma 1.0.2
 
 Luma works without an account. The developer receives no automatic reports about you, your apps or your activity. Luma has no ads, analytics or crash reporting service. Weather is optional and is the only feature that makes internet requests from the launcher.
 
@@ -8,15 +8,15 @@ Luma works without an account. The developer receives no automatic reports about
 
 Luma asks Android for launchable apps and icon packs. It uses their names, icons and identifiers to open apps and show your drawer. Search runs on your device. Luma does not save a search history.
 
-Luma saves your preferences, favorites, folders, custom names, hidden apps and looks on your device. Hiding an app in Luma does not prevent access from elsewhere. If you request an uninstall, Luma passes the selected package to Android for confirmation.
+Luma saves your preferences, favorites, folders, custom names, per-app icons, sizes and label colors, hidden apps and looks on your device. Reset app appearance removes that app’s current custom name, icon choice, size and label color. Saved looks can still include icon choices. Hiding an app in Luma does not prevent access from elsewhere. If you request an uninstall, Luma passes the selected package to Android for confirmation.
 
 Frequently used apps is off by default. If enabled, it stores local launch counts for up to 128 apps opened through Luma, without timestamps. In Drawer & alphabet, choose Clear launch counts or turn the feature off and apply the change.
 
 ## Weather and internet access
 
-Weather starts off. Tapping Find city sends the text you entered to geocoding-api.open-meteo.com over HTTPS. Typing alone sends nothing. Choosing a result saves your search and the selected city's identifier on this device and enables automatic refresh while Luma is in use. Cancel leaves your previous choice unchanged.
+Weather starts off. Tapping Find city sends the text you entered to geocoding-api.open-meteo.com over HTTPS. Typing alone sends nothing. Choosing a result saves the city's returned name and identifier on this device and enables automatic refresh while Luma is in use. Cancel leaves your previous choice unchanged.
 
-Luma looks up the saved city again after restarting. It keeps the matched coordinates in memory and sends them to api.open-meteo.com for the forecast. Existing users can use Find city to select a more specific match. Use a city or region name only. Luma does not request your GPS location.
+After restarting, Luma sends the saved identifier to the same geocoding service. A successful lookup replaces any search text saved by 1.0.1 with the returned city name. Older enabled setups without an identifier still use the saved search until you choose a result in Find city. Luma keeps the matched coordinates in memory and sends them to api.open-meteo.com for the forecast. Use a city or region name only. Luma does not request your GPS location. Temperature and wind units are converted on the device.
 
 Open-Meteo sees your IP address and may retain troubleshooting logs containing coordinates for up to 90 days. Its terms are at https://open-meteo.com/en/terms.
 

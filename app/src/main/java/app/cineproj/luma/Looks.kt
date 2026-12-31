@@ -26,8 +26,9 @@ fun hexLabel(c:Color)="#%06X".format(c.toArgb() and 0xffffff)
 val clockKeys=setOf("style","scale","detailScale","posX","posY","date","hour","dateFormat","dateAlign",
     "showBattery","showAlarm","showGreeting",
     "clockColor","autoText","darkText","twoTone","clockGlass","glassBlur","glassAlpha","clockShadow","fontSpec")
-val iconKeys=setOf("iconMode","iconShape","iconColor","drawerIconSize","drawerNames","iconChoices","iconPack",
-    "icons","pinSize","iconLink","flatIcons","iconGap","dockGap","dockGlass","glassBlur","glassAlpha")
+internal val retainedIconKeys=setOf("iconMode","iconShape","iconColor","drawerIconSize","drawerNames","iconChoices","iconPack",
+    "icons","pinSize","iconLink","flatIcons","iconGap","dockGap","twoLineNames","pinLabels","pinText")
+val iconKeys=retainedIconKeys-setOf("pinLabels","pinText")+setOf("dockGlass","glassBlur","glassAlpha")
 val colorKeys=setOf("accentColor","clockColor","iconColor","appColor","railColor","followColors","autoText")
 internal val gestureBindings=setOf("swipeUp","swipeDown","swipeLeft","swipeRight","hold","doubleTap")
 val iconNames=listOf("Original","Tonal","Outline","Pixel")
@@ -73,6 +74,9 @@ internal fun retainedAssignments(current:Map<String,Any>,keepFavorites:Boolean,k
 internal fun Settings.keepAssignmentsFrom(current:Settings,keepFavorites:Boolean,keepGestures:Boolean){
     if(keepFavorites || keepGestures)loadDraft(retainedAssignments(current.snapshot(),keepFavorites,keepGestures))
 }
+
+// A deleted or superseded private image also decodes to -1. Only an explicit -1 means phone wallpaper.
+internal fun savedPhoneWallpaper(source:Int?,displayed:Int)=source==-1 && displayed==-1
 
 fun Settings.localLook()=JSONObject(export(localLook=true)).put("iconChoices",iconChoices).put("iconPack",iconPack)
     .put("pins",pins).put("pinGroups",pinGroups).put("imageVersion",if(wall==-2)photoVersion else cropVersion)

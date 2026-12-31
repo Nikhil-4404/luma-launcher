@@ -4,6 +4,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SearchTest {
+    @Test fun visibleNameWinsEvenIfTheMatchingOriginalSortsFirst(){
+        val visible=visibleApps(listOf(Entry("clock","Clock"),Entry("second","Timer")),emptySet(),
+            mapOf("clock" to "Alarm","second" to "Clock"))
+        val results=matching(visible,'?', "clock",emptyList())
+        assertEquals(listOf("second","clock"),results.map {it.id})
+        assertEquals("second",searchTarget("Clock",results)?.id)
+    }
+
+    @Test fun duplicateNamesRequireExplicitChoiceButDistinctPrefixesStillOpen(){
+        val apps=listOf(Entry("a","Mail"),Entry("b","Máil"),Entry("c","Mail Plus"))
+        for(query in listOf("mail","Mai"))assertNull(searchTarget(query,matching(apps,'?',query,emptyList())))
+        val renamed=visibleApps(apps,emptySet(),mapOf("a" to "Alpha","b" to "Beta"))
+        assertNull(searchTarget("mail",matching(renamed,'?', "mail",emptyList())))
+        assertEquals("a",searchTarget("mai",listOf(apps.first(),apps.last()))?.id)
+    }
+
+    @Test fun highlightsReferToDisplayedCharactersIncludingCombiningAccents(){
+        fun range(label:String,query:String)=matchRange(label,normalize(label),normalize(query))
+        assertEquals(2..6,range("  Cafe\u0301 Club","CAFE"))
+        assertEquals(6..9,range("Cafe\u0301 Club","Clüb"))
+        assertEquals(2..5,range("MyMáil","mail"))
+        assertNull(range("Clock","clokc"))
+        assertNull(range("Clock","\u0301"))
+    }
+
     @Test fun keyboardSearchNeedsANonemptyNormalizedQueryAndAResult(){
         val apps=listOf(Entry("a","Alarm"))
         for(q in listOf("","  ","\u0301"," \u0301 \u0300 ")){

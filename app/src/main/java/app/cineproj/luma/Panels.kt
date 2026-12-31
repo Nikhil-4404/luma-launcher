@@ -382,6 +382,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     Action(if(pinned)"Remove from favorites" else "Add to favorites"){
         s.pins=(if(pinned)s.pinned-id else s.pinned+id).joinToString("|");back()
     }
+    AppPersonalization(host,entry,back)
     Action("Hide from Luma","Find hidden apps under Customize. This does not lock the app."){
         val hide={s.hideApp(id);back()}
         if(s.lockHidden)host.access.authenticate("Hide app in Luma",hide) else hide()
@@ -478,6 +479,18 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     val active=s.weatherEnabled
     val refresh=active && s.city==city.trim()
     val quickRetry=refresh && weather?.stale==true && forecastFirst
+    if(active){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)){
+            Column(Modifier.weight(1f)){
+                Group("Temperature")
+                Options(listOf("°C","°F"),if(s.fahrenheit)1 else 0){s.fahrenheit=it==1}
+            }
+            Column(Modifier.weight(1f)){
+                Group("Wind speed")
+                Options(listOf("km/h","mph"),if(s.windMph)1 else 0){s.windMph=it==1}
+            }
+        }
+    }
     if(quickRetry)Primary("Retry now",retry)
     if(active && weather!=null && forecastFirst)WeatherOutlook(host,weather)
     if(active && weather==null)Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
@@ -499,11 +512,11 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
         CityPicker(host,request,{lookup=null}){place->
             if(lookup===request && (host.application as LumaApplication).weather===grant){
                 lookup=null
-                host.setWeather(request.city,place)
+                host.setWeather(place)
             }
         }
     }
-    if(s.city.isNotBlank())Action(if(active)"Turn off weather" else "Forget saved city"){host.setWeather("");city=""}
+    if(s.city.isNotBlank())Action(if(active)"Turn off weather" else "Forget saved city"){host.setWeather(null);city=""}
     if(!active || weather==null)WeatherCredits(host)
     else if(!forecastFirst)WeatherOutlook(host,weather)
 }
@@ -534,7 +547,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     },confirmButton={TextButton(onClick=cancel){Text("Cancel")}})
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 1.0.1")
+    Group("Luma 1.0.2")
     PrivacyPolicyEntry(host)
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}

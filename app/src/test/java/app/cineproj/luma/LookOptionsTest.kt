@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LookOptionsTest {
+    @Test fun aDeletedPhotoIsNotAnInstructionToUseThePhoneWallpaper(){
+        assertTrue(savedPhoneWallpaper(-1,-1))
+        for(source in listOf(null,-2,CROPPED_HOME,55)){
+            assertFalse(savedPhoneWallpaper(source,-1))
+        }
+        assertFalse(savedPhoneWallpaper(-1,55)) // Active wallpaper rotation.
+    }
+
+    @Test fun keepingIconsAlsoPreservesSizeLinkSpacingAndLabels(){
+        assertTrue(editorKeys.containsAll(retainedIconKeys))
+        assertTrue(retainedIconKeys.containsAll(setOf("iconPack","iconChoices","iconLink","drawerIconSize",
+            "pinSize","iconGap","dockGap","pinLabels","pinText","drawerNames","twoLineNames","icons")))
+        assertTrue(retainedIconKeys.intersect(setOf("pins","pinGroups","pinLayout","pinX","dockGlass","clockGlass")).isEmpty())
+    }
+
     @Test fun savedLooksCanKeepAssignmentsIndependentlyOfLayoutAndPrivateSettings(){
         val favorites=mapOf("pins" to "B|A","pinGroups" to "folders")
         val gestures=mapOf("swipeUp" to 1,"swipeDown" to 0,"swipeLeft" to 10,

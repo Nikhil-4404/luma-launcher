@@ -14,19 +14,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WeatherTest {
-    @Test fun sameNameCitiesStayDistinctAfterSearchOrderChanges(){
+    @Test fun savedCityUsesOnlyItsIdentifierAndRejectsMismatches(){
         val uk=WeatherPlace(1,"London","England, United Kingdom",51.5,-0.12)
         val ca=WeatherPlace(2,"London","Ontario, Canada",42.98,-81.25)
         assertNotEquals(uk.label,ca.label)
-        assertEquals(ca,resolvePlace(listOf(uk,ca),2))
-        assertEquals(ca,resolvePlace(listOf(ca,uk),2))
-        assertNull(resolvePlace(listOf(uk),2))
-        assertEquals(uk,resolvePlace(listOf(uk,ca),0))
-        assertNull(resolvePlace(emptyList(),0))
+        val noSearch={error("A saved city must never resend its original query")}
+        assertEquals(ca,resolvePlace(2,noSearch){assertEquals(2,it);ca})
+        assertNull(resolvePlace(2,noSearch){uk})
+        assertNull(resolvePlace(2,noSearch){null})
+        assertNull(resolvePlace(2,noSearch){ca.copy(latitude=Double.NaN)})
+        assertNull(resolvePlace(-1,noSearch){error("Invalid ID")})
+        assertEquals(uk,resolvePlace(0,{listOf(uk,ca)}){error("Legacy city has no ID")})
+        assertNull(resolvePlace(0,{emptyList()}){error("Legacy city has no ID")})
         assertTrue(uk.valid())
         assertFalse(ca.copy(id=0).valid())
         assertFalse(uk.copy(latitude=Double.NaN).valid())
         assertFalse(uk.copy(longitude=181.0).valid())
+    }
+
+    @Test fun weatherUnitsRoundOnceAfterConvertingAndRemainLocal(){
+        assertEquals(32,displayTemperature(0.0,true))
+        assertEquals(-40,displayTemperature(-40.0,true))
+        assertEquals(33,displayTemperature(0.4,true))
+        assertEquals(0,displayTemperature(0.4,false))
+        assertEquals(10,displayWind(16.09344,true))
+        assertEquals(16,displayWind(16.09344,false))
+        val privateKeys=setOf("fahrenheit","windMph","weatherPlaceId","city","weatherAllowed")
+        assertTrue(privateKeys.intersect(fileAppearanceKeys(0)+editorKeys).isEmpty())
     }
 
     @Test fun creditsUseOnlyFixedPublicLinks(){
@@ -65,7 +79,7 @@ class WeatherTest {
         val cache=ForecastCache({0L}){city->
             started.complete(Unit)
             check(finish.await(5,TimeUnit.SECONDS))
-            Forecast(city,27,emptyList())
+            Forecast(city,27.0,emptyList())
         }
         val pending=async {cache.get("Mumbai")}
         withTimeout(5000){started.await()}
@@ -103,7 +117,7 @@ class WeatherTest {
         val cache=ForecastCache({now}){city->
             calls++
             check(online)
-            Forecast(city,20+calls,emptyList())
+            Forecast(city,20.0+calls,emptyList(),refreshed=LocalDateTime.parse("2026-12-31T12:00").plusMinutes(calls.toLong()))
         }
         val first=cache.get("Mumbai")
         online=false
@@ -121,7 +135,8 @@ class WeatherTest {
         now=repeated.expires
         val recovered=cache.get("Mumbai").forecast!!
         assertFalse(recovered.stale)
-        assertEquals(24,recovered.degrees)
+        assertEquals(24.0,recovered.degrees,0.0)
+        assertNotEquals(saved.forecast!!.refreshed,recovered.refreshed)
         online=false
         assertNull(cache.current("London"))
         assertNull(cache.get("London").forecast)
@@ -131,7 +146,7 @@ class WeatherTest {
     @Test fun staleDataCannotSurviveItsDeadlineOrWeatherOff()=runBlocking{
         var now=0L
         var online=true
-        val cache=ForecastCache({now}){city->check(online);Forecast(city,25,emptyList())}
+        val cache=ForecastCache({now}){city->check(online);Forecast(city,25.0,emptyList())}
         val deadline=cache.get("Mumbai").validUntil
         now=deadline-2000L
         online=false

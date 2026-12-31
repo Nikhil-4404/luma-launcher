@@ -98,6 +98,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
                         val pos=indexOfTouch(y,size.height,letters.size)
                         if(pos==last)return
                         finger=pos
+                        if(last>=0)host.iconResumeAt=android.os.SystemClock.uptimeMillis()+65L
                         last=pos
                         host.tick()
                         if(letters[pos]!='?')update(letters[pos])
@@ -110,7 +111,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
                                 jump(it.position.y)
                         }
                         if(released && letters.getOrNull(last)=='?')update('?')
-                    }finally { finger=-1 }
+                    }finally { finger=-1;host.iconResumeAt=0L }
                 }
             }){
             // Keep just the touch area once the rail fades out.
@@ -164,7 +165,8 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
 }
 
 @Composable fun AppItem(host:MainActivity,entry:Entry,press:()->Unit,hold:()->Unit,inDrawer:Boolean=false,
-                        s:Settings=host.settings,extra:@Composable ()->Unit={}){
+                        s:Settings=host.settings,cellWidth:Dp=0.dp,term:String="",ambiguous:String?=null,
+                        extra:@Composable ()->Unit={}){
     val fonts=LocalFonts.current
     val speed=LocalMotion.current
     val touch=if(speed==0)null else remember { MutableInteractionSource() }
@@ -172,50 +174,62 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
         val pressed by touch.collectIsPressedAsState()
         animateFloatAsState(if(pressed).965f else 1f,tween(motionMs(speed,if(pressed)85 else 145)),label="Press")
     }
-    val showName=s.drawerNames || !s.icons || !inDrawer
+    val duplicate=entry.key==ambiguous
+    val showName=s.drawerNames || !s.icons || !inDrawer || duplicate
     val cell=Modifier.fillMaxWidth().heightIn(min=s.rowHeight.dp).graphicsLayer{
         scaleX=scale?.value ?: 1f;scaleY=scaleX;shape=appShape;clip=true
     }
         .combinedClickable(interactionSource=touch,indication=LocalIndication.current,onClick=press,
             onLongClickLabel="App options",onLongClick=hold)
         .semantics {if(!showName)contentDescription=entry.title}
-    val color=if(inDrawer && s.appColor!=0)Color(s.appColor) else Color.Unspecified
+    val appStyle=if(inDrawer)s.appStyles[entry.id] else null
+    val iconSize=(appStyle?.size ?: s.drawerIconSize).dp
+    val color=appStyle?.color?.let {Color(it)} ?: if(inDrawer && s.appColor!=0)Color(s.appColor) else Color.Unspecified
+    @Composable fun name(grid:Boolean){
+        val lines=if(inDrawer && s.twoLineNames)2 else 1
+        val preferred=fonts.labelSize(s.textSize)
+        val size=if(grid)gridLabelSize(preferred,cellWidth.value) else preferred
+        val align=if(grid)TextAlign.Center else TextAlign.Start
+        val hit=remember(entry,term){matchRange(entry.title,entry.key,term)}
+        LumaText(entry.title,Modifier.fillMaxWidth(),fontSize=size.sp,color=color,face=fonts.apps,
+            style=rowTextStyle,textAlign=align,maxLines=lines,minLines=if(grid)lines else 1,match=hit,
+            fit=grid && s.drawerColumns<=DRAWER_COLUMNS,overflow=TextOverflow.Ellipsis)
+        val original=entry.originalKey
+        val detail=when {
+            duplicate -> entry.packageName
+            term.isNotBlank() && original!=null && (term in original || hit==null) -> entry.originalTitle
+            else -> return
+        }
+        val subHit=remember(entry,term,detail){if(duplicate)null else matchRange(detail,original.orEmpty(),term)}
+        LumaText(detail,Modifier.fillMaxWidth(),fontSize=minOf(size,13f).sp,color=Color.White.copy(.8f),
+            textAlign=align,style=rowTextStyle,match=subHit,maxLines=2,overflow=TextOverflow.Ellipsis)
+    }
     if(inDrawer && s.drawerGrid){
         Column(cell.padding(horizontal=2.dp,vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
             verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)){
-            if(s.icons)Box(Modifier.widthIn(max=s.drawerIconSize.dp).aspectRatio(1f)){
-                AppArt(host,s,entry,s.drawerIconSize.dp)
+            if(s.icons)Box(Modifier.widthIn(max=iconSize).aspectRatio(1f)){
+                AppArt(host,s,entry,iconSize)
             }
-            if(showName){
-                // In dense grids, fit the row as a whole so adjacent labels share a baseline.
-                val size=fonts.labelSize(s.textSize)
-                val dense=s.drawerColumns>DRAWER_COLUMNS
-                val label=if(dense)(size*DRAWER_COLUMNS/s.drawerColumns).coerceAtLeast(11f) else size
-                LumaText(entry.title,Modifier.fillMaxWidth(),fontSize=label.sp,
-                    color=color,face=fonts.apps,textAlign=TextAlign.Center,style=rowTextStyle,
-                    maxLines=1,fit=!dense,overflow=TextOverflow.Ellipsis)
-            }
+            if(showName)name(true)
         }
         return
     }
     Row(cell.padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
         if(s.icons){
-            AppArt(host,s,entry,s.drawerIconSize.dp)
+            AppArt(host,s,entry,iconSize)
             Spacer(Modifier.width(s.iconGap.dp))
         }
-        if(showName)LumaText(entry.title,modifier=Modifier.weight(1f),fontSize=fonts.labelSize(s.textSize).sp,face=fonts.apps,
-            color=color,
-            style=rowTextStyle,
-            maxLines=1,overflow=TextOverflow.Ellipsis)
+        if(showName)Column(Modifier.weight(1f)){name(false)}
         else Spacer(Modifier.weight(1f))
         extra()
     }
 }
 
-@Composable private fun GridLine(host:MainActivity,s:Settings,apps:List<Entry>,columns:Int,launch:(Entry)->Unit,hold:(Entry)->Unit){
+@Composable private fun GridLine(host:MainActivity,s:Settings,apps:List<Entry>,columns:Int,launch:(Entry)->Unit,hold:(Entry)->Unit,
+                                cellWidth:Dp,term:String="",ambiguous:String?=null){
     Row(Modifier.fillMaxWidth()){
         for(app in apps)key(app.id){
-            Box(Modifier.weight(1f)){AppItem(host,app,{launch(app)},{hold(app)},true,s)}
+            Box(Modifier.weight(1f)){AppItem(host,app,{launch(app)},{hold(app)},true,s,cellWidth,term,ambiguous)}
         }
         if(apps.size<columns)Spacer(Modifier.weight((columns-apps.size).toFloat()))
     }
@@ -225,7 +239,7 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     host:MainActivity,active:List<Entry>,directory:AppDirectory,scroll:LazyListState,searching:Boolean,
     reveal:DrawerReveal,travel:Float,
     query:String,search:(String)->Unit,openSearch:()->Unit,close:()->Unit,
-    launch:(Entry)->Unit,hold:(Entry)->Unit,menu:()->Unit,s:Settings=host.settings,preview:Boolean=false
+    launch:(Entry)->Unit,hold:(Entry)->Unit,menu:()->Unit,s:Settings=host.settings,preview:Boolean=false,compact:Boolean=false
 ){
     val columns=directory.columnCount
     val frequent=if(searching && query.isBlank() && s.frequentApps){
@@ -241,6 +255,9 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     }
     val density=LocalDensity.current
     val resultRows=remember(results,s.drawerGrid,columns){if(s.drawerGrid)results.chunked(columns) else emptyList()}
+    val term=remember(query,searching){if(searching)normalize(query) else ""}
+    val target=remember(term,results){searchTarget(query,results)}
+    val ambiguous=if(term.isNotBlank() && target==null)results.firstOrNull()?.key else null
     val closeNow by rememberUpdatedState(close)
     val drag=remember(scroll,density,travel,reveal){
         object:NestedScrollConnection {
@@ -262,23 +279,29 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
         }
     }
     val focus=remember {FocusRequester()}
-    Box(Modifier.fillMaxSize()){
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()){
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()){
             if(searching) Row(Modifier.fillMaxWidth().padding(start=if(s.left)49.dp else 4.dp,
                 end=if(s.left)4.dp else 49.dp,top=4.dp),verticalAlignment=Alignment.CenterVertically){
                 IconButton(onClick=close){Icon(Icons.Default.Close,"Close apps")}
                 OutlinedTextField(query,search,textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),visualTransformation=inputNumbers(),placeholder={LumaText("Search apps")},modifier=Modifier.weight(1f).focusRequester(focus),
                     shape=RoundedCornerShape(24.dp),singleLine=true,
+                    trailingIcon=if(query.isEmpty())null else {{
+                        IconButton(onClick={search("");focus.requestFocus()}){Icon(Icons.Default.Close,"Clear search")}
+                    }},
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                    keyboardActions=KeyboardActions(onSearch={searchTarget(query,results)?.let(launch)}))
+                    keyboardActions=KeyboardActions(onSearch={
+                        if(target!=null)launch(target)
+                        else if(ambiguous!=null)host.message("Several apps match. Tap one to open it.")
+                    }))
                 LaunchedEffect(Unit){focus.requestFocus()}
                 IconButton(onClick=menu){ Icon(Icons.Default.Settings,"Luma settings") }
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()){
                 // Extra trailing room lets even the final letter align with the top.
                 val trailing=if(searching)12.dp else (maxHeight-100.dp).coerceAtLeast(0.dp)
                 val opening=maxHeight * (s.drawerStart/100f)
                 val inset=if(searching || s.drawerGrid)12.dp else 31.dp
+                val cellWidth=(maxWidth-55.dp-inset)/columns
                 val gestures=if(preview)Modifier else Modifier.nestedScroll(drag)
                     .pointerInput(Unit){detectTapGestures { closeNow() }}
                 LazyColumn(Modifier.fillMaxSize().then(gestures),state=scroll,
@@ -295,17 +318,17 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
                         searching -> {
                             if(frequent.isNotEmpty()){
                                 item("frequentTitle"){AppHeading("Frequently used")}
-                                if(s.drawerGrid)item("frequentRow"){GridLine(host,s,frequent,columns,launch,hold)}
+                                if(s.drawerGrid)item("frequentRow"){GridLine(host,s,frequent,columns,launch,hold,cellWidth)}
                                 else items(frequent,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s) }
                                 if(results.isNotEmpty())item("otherTitle"){AppHeading("More apps")}
                             }
-                            if(s.drawerGrid)items(resultRows,key={it.first().id}){GridLine(host,s,it,columns,launch,hold)}
-                            else items(results,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s) }
+                            if(s.drawerGrid)items(resultRows,key={it.first().id}){GridLine(host,s,it,columns,launch,hold,cellWidth,term,ambiguous)}
+                            else items(results,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s,term=term,ambiguous=ambiguous) }
                         }
                         directory.rows.isEmpty()->item{Note("No visible apps")}
                         else -> items(directory.rows,key={it.id},contentType={if(it.app!=null || it.tiles!=null)"app" else "heading"}) { row ->
                             val app=row.app
-                            if(row.tiles!=null)GridLine(host,s,row.tiles,columns,launch,hold)
+                            if(row.tiles!=null)GridLine(host,s,row.tiles,columns,launch,hold,cellWidth)
                             else if(app!=null)AppItem(host,app,{launch(app)},{hold(app)},true,s)
                             else if(row.hint)Note("Hold an app to add a favorite.")
                             else AppHeading(if(row.group=='★')"Favorites" else row.group.toString())
@@ -316,22 +339,22 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
                     }
                 }
             }
-        }
         if(!searching){
-            val right=if(s.left)Alignment.BottomStart else Alignment.BottomEnd
-            val at=if(s.drawerTools==2)Alignment.BottomCenter else right
-            val position=Modifier.align(at).windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal=49.dp,vertical=18.dp)
+            // Give the buttons a separate row so they never cover a tile during a scroll.
+            val at=if(s.drawerTools==2)Alignment.CenterHorizontally else if(s.left)Alignment.Start else Alignment.End
+            val position=Modifier.align(at).padding(horizontal=52.dp,vertical=if(compact)3.dp else 8.dp)
+            val side=s.gearSize.dp * (if(compact).63f else 1f)
+            val gap=if(compact)4.dp else 8.dp
             @Composable fun tools(){
-                SettingsGear(side=s.gearSize.dp,alpha=s.gearAlpha/100f){menu()}
-                Box(Modifier.size(s.gearSize.dp).clip(CircleShape).background(Color(0xff17232b).copy(s.gearAlpha/100f))
+                SettingsGear(side=side,alpha=s.gearAlpha/100f){menu()}
+                Box(Modifier.size(side).clip(CircleShape).background(Color(0xff17232b).copy(s.gearAlpha/100f))
                     .combinedClickable(onClick=openSearch,onLongClick=menu,onLongClickLabel="Customize"),
                     contentAlignment=Alignment.Center){
                     Icon(Icons.Default.Search,"Search apps",tint=Color.White.copy(.93f))
                 }
             }
-            if(s.drawerTools==0)Column(position,verticalArrangement=Arrangement.spacedBy(8.dp)){tools()}
-            else Row(position,horizontalArrangement=Arrangement.spacedBy(8.dp)){tools()}
+            if(s.drawerTools==0)Column(position,verticalArrangement=Arrangement.spacedBy(gap)){tools()}
+            else Row(position,horizontalArrangement=Arrangement.spacedBy(gap)){tools()}
         }
     }
 }

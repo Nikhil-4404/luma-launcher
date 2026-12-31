@@ -70,6 +70,11 @@ internal enum class WeatherCredit(val caption:String,val label:String,val url:St
 
 @Composable internal fun WeatherOutlook(host:MainActivity,forecast:Forecast){
     val accent=MaterialTheme.colorScheme.primary
+    val fahrenheit=host.settings.fahrenheit
+    val mph=host.settings.windMph
+    val unit=if(fahrenheit)"°F" else "°C"
+    fun Double?.temperature()=this?.let {displayTemperature(it,fahrenheit)}.reading("°")
+    val wind=forecast.wind?.let {displayWind(it,mph)}.reading(if(mph)" mph" else " km/h")
     val time=DateTimeFormatter.ofPattern("HH:mm")
     val day=DateTimeFormatter.ofPattern("EEE d")
     Column(Modifier.fillMaxWidth().padding(top=12.dp)
@@ -79,7 +84,7 @@ internal enum class WeatherCredit(val caption:String,val label:String,val url:St
         if(forecast.stale)LumaText("Last known conditions · Refresh failed. Luma will retry when visible.",
             color=accent,fontSize=14.sp)
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            LumaText("${forecast.degrees}°C",Modifier.weight(1f),fontSize=38.sp,fit=true,maxLines=1)
+            LumaText("${displayTemperature(forecast.degrees,fahrenheit)}$unit",Modifier.weight(1f),fontSize=38.sp,fit=true,maxLines=1)
             forecast.condition?.let {
                 ConditionIcon(it)
                 LumaText(it.label,Modifier.weight(1f),fontSize=15.sp)
@@ -88,10 +93,13 @@ internal enum class WeatherCredit(val caption:String,val label:String,val url:St
         HorizontalDivider(color=Color.White.copy(alpha=.14f))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             LumaText("Humidity  ${forecast.humidity.reading("%")}",Modifier.weight(1f),fontSize=14.sp)
-            LumaText("Wind  ${forecast.wind.reading(" km/h")}",Modifier.weight(1f),fontSize=14.sp)
+            LumaText("Wind  $wind",Modifier.weight(1f),fontSize=14.sp)
         }
         forecast.observed?.let {
-            LumaText("As of ${it.format(day)} · ${it.format(time)} local time",color=subtle,fontSize=13.sp)
+            LumaText("Observed ${it.format(day)} · ${it.format(time)} local time",color=subtle,fontSize=13.sp)
+        }
+        forecast.refreshed?.let {
+            LumaText("Last refreshed ${it.format(time)} local time",color=subtle,fontSize=13.sp)
         }
     }
     WeatherCredits(host)
@@ -105,7 +113,7 @@ internal enum class WeatherCredit(val caption:String,val label:String,val url:St
                     verticalArrangement=Arrangement.spacedBy(6.dp)){
                     LumaText(time.format(hour.time),color=subtle,fontSize=13.sp)
                     ConditionIcon(hour.condition)
-                    LumaText(hour.degrees.reading("°"),fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+                    LumaText(hour.degrees.temperature(),fontSize=18.sp,fontWeight=FontWeight.SemiBold)
                     LumaText(hour.probability.reading("%"),color=rainColor,fontSize=13.sp)
                 }
             }
@@ -121,15 +129,15 @@ internal enum class WeatherCredit(val caption:String,val label:String,val url:St
                 ConditionIcon(item.condition)
                 LumaText(item.probability.reading("%"),Modifier.weight(1f),color=rainColor,
                     fontSize=14.sp,textAlign=TextAlign.End,fit=true,maxLines=1)
-                LumaText(item.low.reading("°"),Modifier.weight(1f),color=subtle,
+                LumaText(item.low.temperature(),Modifier.weight(1f),color=subtle,
                     fontSize=15.sp,textAlign=TextAlign.End,fit=true,maxLines=1)
-                LumaText(item.high.reading("°"),Modifier.weight(1f),fontWeight=FontWeight.SemiBold,
+                LumaText(item.high.temperature(),Modifier.weight(1f),fontWeight=FontWeight.SemiBold,
                     fontSize=15.sp,textAlign=TextAlign.End,fit=true,maxLines=1)
             }
         }
     }
     Row(verticalAlignment=Alignment.CenterVertically){
-        LumaText("Daily chance · Low / High in °C",Modifier.weight(1f),color=subtle,fontSize=13.sp)
+        LumaText("Daily chance · Low / High in $unit",Modifier.weight(1f),color=subtle,fontSize=13.sp)
         WeatherLink(host,WeatherCredit.FORECAST)
     }
 }

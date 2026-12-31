@@ -43,10 +43,10 @@ class LumaApplication : android.app.Application(){
     val options by lazy { Settings(this) }
     internal var weather by mutableStateOf<WeatherSession?>(null)
         private set
-    internal fun setWeather(city:String,place:WeatherPlace?){
-        require(city.isBlank() || place?.valid()==true)
+    internal fun setWeather(place:WeatherPlace?){
+        require(place==null || place.valid())
         weather?.revoke()
-        options.setWeather(city,place?.id ?: 0)
+        options.setWeather(place?.name.orEmpty(),place?.id ?: 0)
         weather=if(options.weatherEnabled)WeatherSession(options.city,options.weatherPlaceId,place) else null
     }
     val wallpaperSync by lazy { HomeWallpaperSync(this) }
@@ -65,7 +65,9 @@ open class MainActivity : ComponentActivity() {
     val access=DeviceAccess(this)
     val preview get()=this is PreviewActivity
     val wallpaperSync get()=(application as LumaApplication).wallpaperSync
-    internal fun setWeather(city:String,place:WeatherPlace?=null)=(application as LumaApplication).setWeather(city,place)
+    internal fun setWeather(place:WeatherPlace?)=(application as LumaApplication).setWeather(place)
+    // Main-thread only. Cached icons stay visible while scrubbing the alphabet.
+    internal var iconResumeAt=0L
     val icons=SmallImages<String>(8){id->
         packageManager.getActivityIcon(checkNotNull(ComponentName.unflattenFromString(id))).toBitmap(96,96)
     }
@@ -502,16 +504,22 @@ private fun WeatherSession.fetch(url:String):JSONObject{
         conn.inputStream.use {JSONObject(String(it.readLimited(WEATHER_BYTES),Charsets.UTF_8))}
     }
 }
+private fun JSONObject.weatherPlace():WeatherPlace? {
+    val name=optString("name").trim().take(100)
+    val region=listOf("admin2","admin1","country").map {optString(it).trim().take(100)}
+        .filter {it.isNotBlank() && it!=name}.distinct().joinToString(", ")
+    return WeatherPlace(optInt("id"),name,region,optDouble("latitude"),optDouble("longitude"))
+        .takeIf {it.valid()}
+}
+
+internal fun WeatherSession.placeById(id:Int)=
+    fetch("https://geocoding-api.open-meteo.com/v1/get?id=$id").weatherPlace()
+
 internal fun WeatherSession.findCities():List<WeatherPlace>{
     val matches=fetch("https://geocoding-api.open-meteo.com/v1/search?count=10&name="+Uri.encode(city))
         .optJSONArray("results") ?: return emptyList()
     return (0 until minOf(matches.length(),10)).mapNotNull {i->
-        val point=matches.optJSONObject(i) ?: return@mapNotNull null
-        val name=point.optString("name").trim().take(100)
-        val region=listOf("admin2","admin1","country").map {point.optString(it).trim().take(100)}
-            .filter {it.isNotBlank() && it!=name}.distinct().joinToString(", ")
-        WeatherPlace(point.optInt("id"),name,region,point.optDouble("latitude"),point.optDouble("longitude"))
-            .takeIf {it.valid()}
+        matches.optJSONObject(i)?.weatherPlace()
     }.distinctBy {it.id}
 }
 

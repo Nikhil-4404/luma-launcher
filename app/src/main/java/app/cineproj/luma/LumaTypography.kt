@@ -76,7 +76,8 @@ private fun withNumbers(source:AnnotatedString,digits:Face):AnnotatedString {
     face:Face=LocalFonts.current.ui,lineHeight:TextUnit=TextUnit.Unspecified,
     textAlign:TextAlign?=null,overflow:TextOverflow=TextOverflow.Clip,
     maxLines:Int=Int.MAX_VALUE,style:TextStyle=LocalTextStyle.current,
-    fit:Boolean=false,numbers:Face?=LocalFonts.current.digits
+    fit:Boolean=false,numbers:Face?=LocalFonts.current.digits,
+    match:IntRange?=null,minLines:Int=1
 ){
     val size=if(fontSize.isSpecified)fontSize else style.fontSize
     // Broad display faces need a little more room in menus and small buttons.
@@ -85,11 +86,14 @@ private fun withNumbers(source:AnnotatedString,digits:Face):AnnotatedString {
     val display=if(shrink)(size.value*.84f).coerceAtLeast(13f).sp else fontSize
     val auto=if(fit && size.isSp && size.value>10f)
         TextAutoSize.StepBased(minFontSize=10.sp,maxFontSize=size,stepSize=1.sp) else null
-    val value=remember(text,numbers,face){
-        val raw=AnnotatedString(text)
+    val value=remember(text,numbers,face,match){
+        val raw=if(match==null)AnnotatedString(text) else buildAnnotatedString {
+            append(text)
+            addStyle(SpanStyle(background=Color(0xffffdf91),color=Color(0xff231a06)),match.first,match.last+1)
+        }
         if(numbers==null || numbers==face)raw else withNumbers(raw,numbers)
     }
     Text(value,modifier=modifier,color=color,fontSize=display,fontWeight=fontWeight,
         fontFamily=face.family,lineHeight=lineHeight,textAlign=textAlign,overflow=overflow,
-        maxLines=maxLines,style=style,autoSize=auto)
+        minLines=minLines,maxLines=maxLines,style=style,autoSize=auto)
 }

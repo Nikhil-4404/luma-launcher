@@ -4,6 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FavoriteFoldersTest {
+    @Test fun appAppearanceIsBoundedAndDeviceOnly(){
+        assertEquals(AppStyle(),AppStyle.checked(120,0))
+        assertEquals(AppStyle(),AppStyle.checked(-1,0x332211))
+        val color=0xffeebbaa.toInt()
+        for(size in listOf(24,48,64))assertEquals(AppStyle(size,color),AppStyle.checked(size,color))
+        assertFalse("appStyleJson" in editorKeys)
+        assertFalse("appStyleJson" in fileAppearanceKeys(55))
+    }
+
+    @Test fun creatingFolderFromAppOptionsPreservesOtherAssignments(){
+        val a=Entry("app/A","A")
+        val groups=FavoriteGroups().assign("app/B",2).assign(a.id,1)
+        val target=groups.items.size
+        val next=groups.edit(target,FavoriteGroup("Study",true),listOf(a),setOf(a.id))
+        assertEquals(target,next.members[a.id])
+        assertEquals(2,next.members["app/B"])
+        assertEquals("Study",next.tiles(listOf(a),0).single().title)
+        assertFalse(a.id in next.assign(a.id,0).members)
+    }
     private val camera=Entry("camera/Main","Camera")
     private val chat=Entry("chat/Main","Chat")
     private val clock=Entry("clock/Main","Clock")

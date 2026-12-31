@@ -132,9 +132,9 @@ val pixelColors=listOf(0xffc5f5bc,0xff9fddf0,0xffffb6c2,0xfff7dda3)
     val glyph=remember(app,override){override?.takeIf {it in symbolNames} ?: glyphFor(app)}
     val index=(symbolNames.indexOf(glyph).takeIf {it>=0} ?: Math.floorMod(app.id.hashCode(),8))
     val usePack=allowPack && !sample && override==null && s.iconPack.isNotBlank()
-    val packed=if(usePack)host.packArt.image(s.iconPack+"|"+app.id) else null
+    val packed=if(usePack)host.packArt.image(s.iconPack+"|"+app.id,host.iconResumeAt) else null
     val original=override=="original" || (mode==0 && override==null)
-    val art=packed ?: if(!sample && original)host.icons.image(app.id) else null
+    val art=packed ?: if(!sample && original)host.icons.image(app.id,host.iconResumeAt) else null
     val base=s.tint()
     val tone=when(index%4){
         1 -> lerp(base,Color.White,.28f)

@@ -53,6 +53,7 @@ import androidx.compose.ui.window.DialogProperties
                 PanelGroup{
                     Toggle("Show app icons",s.icons){s.icons=it;if(!it)s.drawerNames=true}
                     if(s.icons)Toggle("Show app names",s.drawerNames){s.drawerNames=it}
+                    if(s.drawerNames || !s.icons)Toggle("Two-line app names",s.twoLineNames){s.twoLineNames=it}
                 }
                 if(s.drawerNames || !s.icons){
                     StudioSlider("Text size",s.textSize,14..26," sp"){s.textSize=it}
@@ -123,7 +124,7 @@ import androidx.compose.ui.window.DialogProperties
             Box(Modifier.fillMaxSize().then(if(blur>0)Modifier.blur(blur.dp) else Modifier)){PreviewArt(host,s)}
             Box(Modifier.fillMaxSize().background(Color.Black.copy(1f-s.drawerTransparency/100f)))
             Drawer(host,active,directory,scroll,false,remember{DrawerReveal()},1f,
-                "",{},{},{},{},{},{},s,preview=true)
+                "",{},{},{},{},{},{},s,preview=true,compact=compact)
             Box(Modifier.align(if(s.left)Alignment.CenterStart else Alignment.CenterEnd)){
                 Alphabet(host,directory,scroll,true,false,true,false,{},s){letter->
                     if(letter!='?')scroll.requestScrollToItem(directory.jump(letter))

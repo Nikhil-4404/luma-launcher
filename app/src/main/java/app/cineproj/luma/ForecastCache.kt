@@ -32,14 +32,23 @@ fun weatherCondition(code:Int,day:Int):WeatherCondition?=when(code){
     else -> null
 }
 
-data class HourForecast(val time:LocalDateTime,val degrees:Int?,val probability:Int?,val condition:WeatherCondition?)
-data class DayForecast(val date:LocalDate,val low:Int?,val high:Int?,val probability:Int?,val condition:WeatherCondition?)
-data class Forecast(val city:String,val degrees:Int,val days:List<DayForecast>,val condition:WeatherCondition?=null,
-    val observed:LocalDateTime?=null,val humidity:Int?=null,val wind:Int?=null,
-    val hours:List<HourForecast> = emptyList(),val zone:ZoneId?=null,val stale:Boolean=false)
+data class HourForecast(val time:LocalDateTime,val degrees:Double?,val probability:Int?,val condition:WeatherCondition?)
+data class DayForecast(val date:LocalDate,val low:Double?,val high:Double?,val probability:Int?,val condition:WeatherCondition?)
+data class Forecast(val city:String,val degrees:Double,val days:List<DayForecast>,val condition:WeatherCondition?=null,
+    val observed:LocalDateTime?=null,val humidity:Int?=null,val wind:Double?=null,
+    val hours:List<HourForecast> = emptyList(),val zone:ZoneId?=null,val stale:Boolean=false,
+    val refreshed:LocalDateTime?=null)
+
+// Keep the original metric precision so changing units never needs a new request.
+internal fun displayTemperature(celsius:Double,fahrenheit:Boolean)=
+    (if(fahrenheit)celsius*1.8+32 else celsius).roundToInt()
+internal fun displayWind(kmh:Double,mph:Boolean)=
+    (if(mph)kmh/1.609344 else kmh).roundToInt()
+
+private fun Double.bounded(range:IntRange)=takeIf {it>=range.first && it<=range.last}
 
 internal fun weatherReading(value:Double,range:IntRange):Int?=
-    value.takeIf {it>=range.first && it<=range.last}?.roundToInt()
+    value.bounded(range)?.roundToInt()
 
 internal fun nextWeatherHours(now:LocalDateTime,count:Int,stamp:(Int)->String):List<Pair<Int,LocalDateTime>>{
     require(count in 24..192)
@@ -58,22 +67,23 @@ internal fun readForecast(city:String,data:JSONObject):Forecast{
     val daily=data.getJSONObject("daily")
     fun JSONObject.at(name:String,i:Int,range:IntRange)=
         weatherReading(optJSONArray(name)?.optDouble(i) ?: Double.NaN,range)
+    fun JSONObject.temperature(name:String,i:Int)=optJSONArray(name)?.optDouble(i)?.bounded(-120..80)
     val times=hourly.getJSONArray("time")
     val hours=nextWeatherHours(now,times.length(),times::getString).map {(i,time)->
-        HourForecast(time,hourly.at("temperature_2m",i,-120..80),hourly.at("precipitation_probability",i,0..100),
+        HourForecast(time,hourly.temperature("temperature_2m",i),hourly.at("precipitation_probability",i,0..100),
             weatherCondition(hourly.at("weather_code",i,0..99) ?: -1,hourly.at("is_day",i,0..1) ?: -1))
     }
     val dates=daily.getJSONArray("time")
     val days=(0..6).map {i->
-        DayForecast(LocalDate.parse(dates.getString(i)),daily.at("temperature_2m_min",i,-120..80),
-            daily.at("temperature_2m_max",i,-120..80),daily.at("precipitation_probability_max",i,0..100),
+        DayForecast(LocalDate.parse(dates.getString(i)),daily.temperature("temperature_2m_min",i),
+            daily.temperature("temperature_2m_max",i),daily.at("precipitation_probability_max",i,0..100),
             weatherCondition(daily.at("weather_code",i,0..99) ?: -1,1))
     }
     require(days.withIndex().all{(i,d)->d.date==now.toLocalDate().plusDays(i.toLong())})
-    return Forecast(city,requireNotNull(weatherReading(current.getDouble("temperature_2m"),-120..80)),days,
+    return Forecast(city,requireNotNull(current.getDouble("temperature_2m").bounded(-120..80)),days,
         weatherCondition(current.optInt("weather_code",-1),current.optInt("is_day",-1)),observed,
         weatherReading(current.optDouble("relative_humidity_2m"),0..100),
-        weatherReading(current.optDouble("wind_speed_10m"),0..600),hours,zone)
+        current.optDouble("wind_speed_10m").bounded(0..600),hours,zone,refreshed=now)
 }
 
 internal fun untilNextHour(now:LocalDateTime):Long=
@@ -95,12 +105,16 @@ internal data class WeatherPlace(val id:Int,val name:String,val region:String,va
 }
 
 // Previous releases stored only the query. A chosen ID must never drift to another match.
-internal fun resolvePlace(places:List<WeatherPlace>,id:Int)=
-    if(id==0)places.firstOrNull() else places.firstOrNull {it.id==id}
+internal fun resolvePlace(id:Int,search:()->List<WeatherPlace>,byId:(Int)->WeatherPlace?)=when {
+    id==0 -> search().firstOrNull()
+    id>0 -> byId(id)?.takeIf {it.id==id && it.valid()}
+    else -> null
+}
 
 // One grant shared by Home and Preview. Re-enabling the same city creates a new grant.
 internal class WeatherSession(val city:String,val placeId:Int=0,private var point:WeatherPlace?=null){
-    fun location():WeatherPlace = point ?: requireNotNull(resolvePlace(findCities(),placeId)).also {point=it}
+    val selectedName get()=if(placeId>0)point?.name else null
+    fun location():WeatherPlace = point ?: requireNotNull(resolvePlace(placeId,::findCities,::placeById)).also {point=it}
     val cache=ForecastCache(android.os.SystemClock::elapsedRealtime){forecast()}
     @Volatile private var revoked=false
     @Volatile private var active:HttpURLConnection?=null

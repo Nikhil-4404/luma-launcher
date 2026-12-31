@@ -78,6 +78,7 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
     val scale by animateFloatAsState(if(pressed).92f else 1f,
         tween(motionMs(LocalMotion.current,if(pressed)80 else 150)),label="Shortcut")
     val folder=app.folder!=0
+    val labelColor=if(folder)null else s.appStyles[app.id]?.color
     val click=modifier.graphicsLayer{scaleX=scale;scaleY=scale}.clip(RoundedCornerShape(16.dp))
         .combinedClickable(interactionSource=touch,indication=LocalIndication.current,onClick=press,
             onClickLabel=if(folder)"Open folder" else null,onLongClick=if(folder)null else hold,
@@ -85,7 +86,7 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
         .semantics(mergeDescendants=true){if(!labels)contentDescription=app.title}
     @Composable fun title(){
         LumaText(if(s.pinText)app.textLabel else app.title,
-            color=if(s.appColor!=0)Color(s.appColor) else Color.White,face=LocalFonts.current.apps,
+            color=labelColor?.let {Color(it)} ?: if(s.appColor!=0)Color(s.appColor) else Color.White,face=LocalFonts.current.apps,
             fontSize=LocalFonts.current.labelSize(if(horizontal)17 else 12).sp,lineHeight=1.18.em,maxLines=1,fit=true,
             overflow=TextOverflow.Ellipsis,textAlign=if(horizontal)TextAlign.Start else TextAlign.Center,
             style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),5f)),
@@ -129,7 +130,8 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
         .union(WindowInsets.navigationBarsIgnoringVisibility).union(WindowInsets.displayCutout))
         .padding(start=if(reserveRail&&s.left)52.dp else 12.dp,end=if(reserveRail&&!s.left)52.dp else 12.dp,
             top=8.dp,bottom=8.dp+previewSpace)){
-        val side=s.pinSize.dp
+        fun iconSide(app:FavoriteTile)=(s.appStyles[app.id]?.size ?: s.pinSize).dp
+        val side=shown.maxOfOrNull(::iconSide) ?: s.pinSize.dp
         val labels=s.pinLabels || s.pinText
         val itemWidth=when{
             s.pinLayout==1 && labels->minOf(maxWidth,188.dp)
@@ -165,7 +167,7 @@ internal fun reorderPins(all:List<String>,visible:List<String>,from:Int,to:Int):
         }
         val inside=Modifier.fillMaxSize().padding(glass).padding(top=groupBar)
         @Composable fun cell(app:FavoriteTile){
-            val iconSize=if(s.pinLayout==2)minOf(side,(width-glass*2)/columns-5.dp) else side
+            val iconSize=if(s.pinLayout==2)minOf(iconSide(app),(width-glass*2)/columns-5.dp) else iconSide(app)
             Shortcut(host,s,app,iconSize.coerceAtLeast(16.dp),labels,Modifier.size(itemWidth,itemHeight),
                 {if(app.folder==0)launch(app.apps.first()) else if(onBounds==null)open=app},
                 {hold(app.apps.first())})

@@ -47,9 +47,10 @@ import org.json.JSONObject
         val index=name.removePrefix("built:").toIntOrNull()?.takeIf {name.startsWith("built:") && it in homeLooks.indices}
         val undo=name=="previous"
         val title=when {undo->"Previous appearance";index!=null->homeLooks[index].title;else->name.removePrefix("own:")}
-        val draft=remember(name,active){Settings(host,s).apply{
+        val source=if(undo)checkNotNull(previous) else if(index==null)saved.getJSONObject(title) else null
+        val draft=remember(name,active,s.photoVersion,s.cropVersion){Settings(host,s).apply{
             if(index!=null)selectLook(index,active)
-            else loadLocalLook(if(undo)checkNotNull(previous) else saved.getJSONObject(title))
+            else loadLocalLook(checkNotNull(source))
         }}
         val customIcons=s.iconPack.isNotEmpty() || s.overrides.isNotEmpty()
         var keepIcons by remember(name){mutableStateOf(index!=null && customIcons)}
@@ -57,17 +58,15 @@ import org.json.JSONObject
         var keepFavorites by remember(name){mutableStateOf(named)}
         var keepGestures by remember(name){mutableStateOf(named)}
         var target by remember(name){mutableStateOf(if(!undo && s.syncAndroidHome && draft.wall>=0)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
-        val canChange=draft.today()!=-1
+        val phone=savedPhoneWallpaper(source?.optInt("wall",Int.MIN_VALUE),draft.today())
+        val canChange=phone || draft.today()!=-1
         var keep by remember(name){mutableStateOf(!canChange)}
         val preview=remember(keep,keepIcons,keepFavorites,keepGestures,draft){Settings(host,draft).apply{
             keepAssignmentsFrom(s,keepFavorites,keepGestures)
             if(keep){
                 wall=s.wall;rotate=s.rotate;dim=s.dim;saves=s.saves;rotationHours=s.rotationHours
             }
-            if(keepIcons){
-                iconPack=s.iconPack;iconChoices=s.iconChoices;iconMode=s.iconMode;icons=s.icons
-                iconShape=s.iconShape;iconColor=s.iconColor;flatIcons=s.flatIcons
-            }
+            if(keepIcons)loadDraft(s.snapshot().filterKeys {it in retainedIconKeys})
         }}
         val busy=sync.busy
         fun finish(){
@@ -79,6 +78,7 @@ import org.json.JSONObject
                 go(Page.HOME)
             }
             if(keep)apply()
+            else if(phone){sync.disconnect();apply()}
             else sync.applyArtwork(preview.today(),target){
                 if(target==WallpaperTarget.LOCK)go(Page.HOME) else apply()
             }
@@ -92,8 +92,9 @@ import org.json.JSONObject
                 horizontalAlignment=Alignment.CenterHorizontally){
                 LookPreview(host,preview,active,Modifier.height(photoHeight).aspectRatio(.47f),compact=false)
                 if(canChange && !busy)Toggle("Keep my wallpaper",keep){keep=it}
-                if(!keep)DestinationPicker(target,true,!busy){target=it}
-                val lock=!keep && target==WallpaperTarget.LOCK
+                if(!keep && phone)Note("Luma will show your current phone wallpaper. Android wallpapers stay unchanged.")
+                if(!keep && !phone)DestinationPicker(target,true,!busy){target=it}
+                val lock=!keep && !phone && target==WallpaperTarget.LOCK
                 if(lock)Note("Only the wallpaper changes. Android controls the lock screen clock.")
                 else{
                     if(!busy){
@@ -104,14 +105,14 @@ import org.json.JSONObject
                         }
                         if(index==null)Toggle("Keep my gestures",keepGestures){keepGestures=it}
                     }
-                    if(!canChange)Note("This look uses your current wallpaper.")
+                    if(!canChange)Note("The saved image is unavailable. Your current wallpaper will stay in place.")
                     if(!keep && preview.rotate)Note("Applies today’s image and keeps this look’s rotation schedule on Home.")
                     if(!s.weatherEnabled && draft.look in listOf(1,5))Note("Sample temperature. Choose a city in At a glance to enable weather.")
                     if(index!=null && preview.homePins && s.pinned.isEmpty() && preview.pinned.isNotEmpty())
                         Note("Suggested favorites are shown. Change them under Layout → Favorites.")
                 }
                 Button(enabled=!busy,onClick=::finish,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){
-                    Text(if(busy)"Applying…" else if(keep)"Apply look" else if(lock)"Apply to lock screen" else when(target){
+                    Text(if(busy)"Applying…" else if(keep || phone)"Apply look" else if(lock)"Apply to lock screen" else when(target){
                         WallpaperTarget.BOTH->"Apply look to both"
                         WallpaperTarget.PRIVATE->"Apply in Luma"
                         else->"Apply look to Home"

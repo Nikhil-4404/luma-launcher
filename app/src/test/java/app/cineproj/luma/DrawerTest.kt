@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DrawerTest {
+    @Test fun gridTypeAdaptsToAvailableTileWidthAndRespectsTheChosenSize(){
+        assertEquals(11f,gridLabelSize(18f,36f),.01f)
+        assertEquals(14f,gridLabelSize(14f,100f),.01f)
+        assertTrue(gridLabelSize(18f,49f)<gridLabelSize(18f,73f))
+    }
+
     @Test fun changingGridColumnsPreservesLetterJumpsFavoritesAndSuggestionOrder(){
         val apps=List(8){Entry("a$it","App $it")}+Entry("b","Browser")
         val counts=apps.associate {it.id to 2}

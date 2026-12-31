@@ -100,17 +100,17 @@ class PerformanceTest {
     @Test fun weatherSharesRequestsAndExpiresOrRefreshes()=runBlocking {
         var clock=0L
         val calls=AtomicInteger()
-        val cache=ForecastCache({clock}){city->Forecast(city,calls.incrementAndGet(),emptyList())}
+        val cache=ForecastCache({clock}){city->Forecast(city,calls.incrementAndGet().toDouble(),emptyList())}
         val results=List(6){async {cache.get("First")}}.awaitAll()
         assertEquals(1,calls.get())
         assertEquals(1,results.distinct().size)
         clock=7_199_999L
-        assertEquals(1,cache.get("First").forecast?.degrees)
+        assertEquals(1.0,cache.get("First").forecast!!.degrees,0.0)
         clock++
-        assertEquals(2,cache.get("First").forecast?.degrees)
-        assertEquals(3,cache.get("Second").forecast?.degrees)
+        assertEquals(2.0,cache.get("First").forecast!!.degrees,0.0)
+        assertEquals(3.0,cache.get("Second").forecast!!.degrees,0.0)
         cache.clear()
-        assertEquals(4,cache.get("Second").forecast?.degrees)
+        assertEquals(4.0,cache.get("Second").forecast!!.degrees,0.0)
     }
 
     @Test fun failedWeatherDoesNotLoopAndCanBeRetried()=runBlocking {
@@ -118,13 +118,13 @@ class PerformanceTest {
         val calls=AtomicInteger()
         val cache=ForecastCache({clock}){city->
             if(calls.incrementAndGet()<3)error("offline")
-            Forecast(city,10,emptyList())
+            Forecast(city,10.0,emptyList())
         }
         repeat(4){assertNull(cache.get("Test").forecast)}
         assertEquals(1,calls.get())
         clock=900_000L
         assertNull(cache.get("Test").forecast)
         cache.clear()
-        assertEquals(10,cache.get("Test").forecast?.degrees)
+        assertEquals(10.0,cache.get("Test").forecast!!.degrees,0.0)
     }
 }

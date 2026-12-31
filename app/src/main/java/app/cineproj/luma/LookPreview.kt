@@ -69,7 +69,6 @@ import kotlin.math.*
                     val gap=minOf(s.dockGap.dp,if(compact)12.dp else 23.dp)
                     val nameWidth=((maxWidth-20.dp-gap*(columns-1))/columns).coerceIn(24.dp,126.dp)
                     var group by remember {mutableStateOf(IntSize.Zero)}
-                    val side=if(compact)s.pinSize.coerceAtMost(44).dp else s.pinSize.dp
                     Box(Modifier.onSizeChanged {group=it}.absoluteOffset {
                         IntOffset(placed(s.pinX/100f,w,group.width,0,0),placed(s.favoriteHeight/100f,h,group.height,0,0))
                     }){
@@ -80,15 +79,18 @@ import kotlin.math.*
                             tiles.take(n).chunked(columns).forEach {apps->
                                 Row(horizontalArrangement=Arrangement.spacedBy(gap)){
                                     apps.forEach {app->
+                                        val style=s.appStyles[app.id]
+                                        val side=(style?.size ?: s.pinSize).coerceAtMost(if(compact)44 else 64).dp
+                                        val labelColor=style?.color?.let {Color(it)} ?: if(s.appColor!=0)Color(s.appColor) else Color.White
                                         if(s.pinText)LumaText(app.textLabel,Modifier.widthIn(max=nameWidth).padding(vertical=4.dp),
-                                            color=if(s.appColor!=0)Color(s.appColor) else Color.White,face=fonts.apps,
+                                            color=labelColor,face=fonts.apps,
                                             fontSize=if(s.pinLayout==1)17.sp else 13.sp,maxLines=1,fit=true)
                                         else if(s.pinLayout==1)Row(verticalAlignment=Alignment.CenterVertically){
                                             FavoriteArt(host,s,app,side)
-                                            if(s.pinLabels)LumaText(app.title,Modifier.padding(start=9.dp).widthIn(max=116.dp),color=Color.White,face=fonts.apps,fontSize=16.sp,maxLines=1,fit=true)
+                                            if(s.pinLabels)LumaText(app.title,Modifier.padding(start=9.dp).widthIn(max=116.dp),color=labelColor,face=fonts.apps,fontSize=16.sp,maxLines=1,fit=true)
                                         }else Column(horizontalAlignment=Alignment.CenterHorizontally){
                                             FavoriteArt(host,s,app,side)
-                                            if(s.pinLabels)LumaText(app.title,Modifier.width(side),fontSize=10.sp,maxLines=1,fit=true,color=Color.White)
+                                            if(s.pinLabels)LumaText(app.title,Modifier.width(side),fontSize=10.sp,maxLines=1,fit=true,color=labelColor)
                                         }
                                     }
                                 }

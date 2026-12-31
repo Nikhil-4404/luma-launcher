@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -113,8 +116,11 @@ val timeNames=listOf("Alarms","Clock app","Stopwatch","Choose an app","Do nothin
     var start by rememberSaveable {mutableLongStateOf(0)}
     var now by remember {mutableLongStateOf(SystemClock.elapsedRealtime())}
     val running=start>0
-    LaunchedEffect(start){
-        while(start>0){now=SystemClock.elapsedRealtime();delay(40)}
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    if(running)LaunchedEffect(lifecycle,start){
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
+            while(start>0){now=SystemClock.elapsedRealtime();delay(40)}
+        }
     }
     val elapsed=accumulated+if(running)(now-start).coerceAtLeast(0) else 0
     Column(Modifier.fillMaxWidth().padding(top=52.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -130,7 +136,7 @@ val timeNames=listOf("Alarms","Clock app","Stopwatch","Choose an app","Do nothin
     }
 }
 
-private val gestureNames=mapOf(0 to "Apps",1 to "Search",2 to "Customize",14 to "Alphabet",
+internal val gestureNames=mapOf(0 to "Apps",1 to "Search",2 to "Customize",14 to "Alphabet",
     10 to "Agenda",11 to "Weather",12 to "Stopwatch",13 to "Alarms",3 to "Off")
 
 @Composable fun GestureControls(s:Settings){

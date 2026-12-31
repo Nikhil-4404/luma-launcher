@@ -12,8 +12,32 @@ data class Entry(val id: String, val title: String, val canUninstall:Boolean=fal
 }
 
 private val marks = Regex("\\p{Mn}+")
-fun normalize(text: String) = Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
+private fun foldName(text:String) = Normalizer.normalize(text, Normalizer.Form.NFD)
     .replace(marks, "").lowercase(Locale.ROOT)
+fun normalize(text: String) = foldName(text.trim())
+
+// Map normalized offsets back to whole displayed characters, including decomposed accents.
+internal fun matchRange(title:String,key:String,term:String):IntRange? {
+    if(term.isBlank())return null
+    val at=key.indexOf(term)
+    if(at<0)return null
+    val raw=title.trim()
+    val leading=title.indexOf(raw)
+    if(key.length==raw.length)return leading+at until leading+at+term.length
+    val chars=java.text.BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(raw) }
+    var start=0
+    var offset=0
+    var from=0
+    while(start<raw.length){
+        val end=chars.next()
+        val next=offset+foldName(raw.substring(start,end)).length
+        if(offset<=at)from=start
+        if(next>=at+term.length)return leading+from until leading+end
+        offset=next
+        start=end
+    }
+    return null
+}
 
 // LauncherApps returns all launchable activities for a package. An empty result
 // removes its old activities, while unmodified entries keep their normalized keys.
@@ -57,17 +81,20 @@ fun matching(apps:List<Entry>, section:Char, query:String, pins:List<String>):Li
             val q=normalize(query)
             if(q.isBlank())return apps
             val first=ArrayList<Entry>()
+            val originals=ArrayList<Entry>()
             val prefixes=ArrayList<Entry>()
             val other=ArrayList<Entry>()
             for(app in apps){
                 val shown=app.key.indexOf(q)
                 val original=app.originalKey?.indexOf(q) ?: -1
                 when {
-                    app.key==q || app.originalKey==q -> first.add(app)
+                    app.key==q -> first.add(app)
+                    app.originalKey==q -> originals.add(app)
                     shown==0 || original==0 -> prefixes.add(app)
                     shown>0 || original>0 -> other.add(app)
                 }
             }
+            if(originals.isNotEmpty())first.addAll(originals)
             if(prefixes.isNotEmpty())first.addAll(prefixes)
             if(other.isNotEmpty())first.addAll(other)
             if(first.isEmpty() && q.length in 3..48)apps.filterTo(first){
@@ -103,8 +130,17 @@ internal fun incrementLaunch(counts:Map<String,Int>,id:String):Map<String,Int>{
     return next
 }
 
-internal fun searchTarget(query:String,results:List<Entry>):Entry? =
-    if(normalize(query).isBlank())null else results.firstOrNull()
+internal fun searchTarget(query:String,results:List<Entry>):Entry? {
+    val term=normalize(query)
+    if(term.isBlank())return null
+    val best=results.firstOrNull() ?: return null
+    if(best.key!=term && best.originalKey==term){
+        if(results.getOrNull(1)?.originalKey==term)return null
+    }else if(results.indices.any {it>0 && results[it].key==best.key})return null
+    return best
+}
+
+internal fun gridLabelSize(preferred:Float,widthDp:Float)=minOf(preferred,(widthDp/4.2f).coerceAtLeast(11f))
 
 internal fun frequentResults(active:List<Entry>,counts:Map<String,Int>,limit:Int=DRAWER_COLUMNS)=
     active.filter { (counts[it.id] ?: 0)>=2 }.sortedByDescending { counts[it.id] }.take(limit)
