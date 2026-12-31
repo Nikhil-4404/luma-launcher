@@ -1,4 +1,8 @@
-# Luma 0.9.7 acceptance
+# Luma 0.9.8 acceptance
+
+- S13 Offer a readable offline policy from Welcome, Privacy & security, About and weather setup. Opening and closing it must preserve user choices. Reject any APK whose notice differs from the repository copy.
+- S14 Support encrypted signing recovery with a separate recovery code. Verify the original signer, reject tampered data before extraction and preserve existing credentials.
+- S15 Protect main from deletion and force pushes, including by admins. Enable repository secret scanning, push protection and immutable releases. Preserve ordinary pushes.
 
 - S10 Pin the build tool downloads and resolved dependencies. Reject unverified files. Check public library versions for advisories before publication.
 - S11 Stop official packaging on missing or mismatched credentials. Separate personal keys, preserve the existing signer, verify a recoverable local copy and reject wrong-key updates.

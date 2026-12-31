@@ -9,8 +9,8 @@ android {
         applicationId 'app.cineproj.luma'
         minSdk 29
         targetSdk 36
-        versionCode 23
-        versionName '0.9.7'
+        versionCode 24
+        versionName '0.9.8'
     }
     signingConfigs {
         debug { storeFile rootProject.file('.local/android/debug.keystore') }
@@ -28,6 +28,15 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+// Package the repository notice verbatim so it works without a browser or connection.
+def noticeDir = layout.buildDirectory.dir('generated/privacyAssets').get().asFile
+def bundlePolicy = tasks.register('bundlePrivacyPolicy', Sync) {
+    from rootProject.file('PRIVACY.md')
+    into noticeDir
+}
+android.sourceSets.main.assets.srcDir(noticeDir)
+tasks.named('preBuild').configure { dependsOn bundlePolicy }
+
 dependencyLocking { lockMode = LockMode.STRICT }
 configurations.configureEach {
     // Lint resolves its own copies independently of the buildscript classpath.

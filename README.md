@@ -1,8 +1,8 @@
-# Luma 0.9.7 for Android
+# Luma 0.9.8 for Android
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
-[Build from source](#build-from-source) · [Install](#update-or-install) · [Verification](#verification) · [Home screen gallery](Screenshots/v080)
+[Privacy policy](PRIVACY.md) · [Build from source](#build-from-source) · [Install](#update-or-install) · [Verification](#verification) · [Home screen gallery](Screenshots/v080)
 
 <p>
   <img src="Screenshots/v080/Autumn.png" width="23%" alt="Autumn clock on a sunset wallpaper">
@@ -10,6 +10,12 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
   <img src="Screenshots/v081/right-end.png" width="23%" alt="Live horizontal and vertical placement controls">
   <img src="Screenshots/v081/shade-moving.png" width="23%" alt="Clock color preview during a drag">
 </p>
+
+## What changed in 0.9.8
+
+- Read the [privacy policy](PRIVACY.md) offline from Welcome, **Customize → Privacy & security**, **About & privacy**, or the weather setup screen. It explains what stays on the phone, what Open-Meteo receives when you enable weather and how to remove data.
+- The release checks compare the notice inside the APK with the repository policy. This update adds no permissions and preserves your existing choices.
+- The [maintainer guide](SECURITY.md) covers signing key recovery and GitHub safeguards.
 
 ## What changed in 0.9.7
 
@@ -97,6 +103,8 @@ The first build downloads Gradle and the Android build tools into `.local`, runs
 
 ## Verification
 
+For 0.9.8, 91 JVM tests passed. Android 10 and 16 emulators opened Home after clean installs and upgrades from 0.9.7. Both rejected a test update signed with the wrong key. The offline notice was readable with no active network on Android 10. On Android 16, Luma recorded no traffic while reading the policy with weather off. Enabling weather reached the two Open-Meteo hosts. Turning weather off cleared the city and consent, and restarting Home initiated no further weather requests during the test. Physical OPPO and Play Protect checks remain open.
+
 For 0.9.7, 91 JVM tests passed. Android 10 and 16 emulators accepted clean installs and upgrades from 0.9.6, preserving Home and the settings compared during upgrade. Both rejected a test update signed by an unrelated key. The final permission list and signing certificate match 0.9.6. Physical OPPO installation remains unverified.
 
 For 0.9.6, 25 focused JVM tests passed. Signed updates from 0.9.5 retained Home on Android 10 and 16 emulators. On Android 16, private artwork stayed local through rotation, confirmed matches returned after rotation, and Home cleared an abandoned preview. A legacy style restore made no observed Luma requests. Explicit weather setup returned live conditions. Turning weather off during two slow lookups prevented the forecast connection. Signing identity and permissions matched 0.9.5. Physical OPPO checks remain open.
@@ -119,7 +127,7 @@ The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the
 
 ## Update or install
 
-1. Copy **Luma-0.9.7.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+1. Copy **Luma-0.9.8.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
 2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
 3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
 

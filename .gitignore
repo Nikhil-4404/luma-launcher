@@ -12,6 +12,7 @@
 /Releases/
 /Recovery/
 *.dpapi
+*.lumabackup
 
 # Machine settings and signing material
 local.properties

@@ -24,5 +24,39 @@ if($LASTEXITCODE){throw 'Test signing failed.'}
 Assert-LumaSignature $other (Get-LumaKeyFingerprint $test)
 Assert-Rejected { Assert-LumaSignature $other } 'Invalid APK signature'
 Assert-Rejected { $LumaCode++; Assert-LumaPackage $other } 'Unexpected package name'
+'Unreviewed privacy text' | Set-Content -LiteralPath "$test\PRIVACY.md"
+Assert-Rejected { $root=$test; Assert-LumaPackage $other } 'Packaged privacy notice differs'
 Assert-Rejected { function Get-LumaApkPolicy { 'Unexpected test permission' }; Assert-LumaPackage $other } 'APK policy changed'
 Write-Output "Test-only APK for isolated emulator update rejection — $other"
+
+# Exercise recovery in a disposable project which trusts only the test certificate.
+$fixture="$test\recovery"
+New-Item -ItemType Directory -Path "$fixture\tools","$fixture\.local\signing" -Force | Out-Null
+Copy-Item -LiteralPath "$root\environment.ps1" -Destination $fixture
+Copy-Item -LiteralPath "$PSScriptRoot\SigningBackup.ps1" -Destination "$fixture\tools"
+Copy-Item -LiteralPath "$test\luma.p12","$test\key.pass" -Destination "$fixture\.local\signing"
+$testId=Get-LumaKeyFingerprint $test
+(Get-Content -LiteralPath "$PSScriptRoot\ReleaseChecks.ps1" -Raw).Replace($LumaSigner,$testId) |
+    Set-Content -LiteralPath "$fixture\tools\ReleaseChecks.ps1"
+$backup="$fixture\tools\SigningBackup.ps1"
+& $backup -Portable | Out-Null
+$code=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes("$fixture\.local\recovery-code.dpapi"),$null,'CurrentUser')
+Rename-Item -LiteralPath "$fixture\.local" -NewName 'original-profile'
+& {
+    function Read-Host { ConvertTo-SecureString $answerText -AsPlainText -Force }
+    $answerText='0'*64
+    Assert-Rejected { & $backup -Restore -Portable } 'Recovery code, signing identity or archive'
+    if(Test-Path "$fixture\.local\signing\luma.p12"){throw 'Invalid code wrote credentials.'}
+    $answerText=[Convert]::ToHexString($code)
+    & $backup -Restore -Portable | Out-Null
+    foreach($file in 'key.pass','luma.p12'){
+        if((Get-FileHash "$test\$file").Hash -ne (Get-FileHash "$fixture\.local\signing\$file").Hash){throw 'Recovery mismatch.'}
+    }
+    $archive="$fixture\Recovery\Luma-signing-v1.lumabackup"
+    $bad=[IO.File]::ReadAllBytes($archive)
+    $bad[-1]=$bad[-1] -bxor 1
+    [IO.File]::WriteAllBytes($archive,$bad)
+    Assert-Rejected { & $backup -Restore -Portable } 'Recovery code, signing identity or archive'
+}
+[Array]::Clear($code)
+Write-Output 'Test key restored byte-for-byte from the portable archive without the original profile files.'

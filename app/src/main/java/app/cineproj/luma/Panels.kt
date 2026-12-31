@@ -208,6 +208,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
                                 Group("Make it yours")
                                 Note("Hold the wallpaper for settings. You can switch back at any time in Android’s Home app settings.")
                                 Action("Preview Luma"){s.welcome=false;go(Page.HOME)}
+                                PrivacyPolicyEntry(host)
                             }
                             Page.WATCH->Stopwatch()
                             Page.AGENDA->AgendaSection(host)
@@ -476,6 +477,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     if(active && weather==null)Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
     if(!active && s.city.isNotBlank())Note("Weather is off. Confirm your saved city to resume forecasts.")
     Note("Show weather sends your city and its coordinates to Open-Meteo. No GPS. The service sees your IP and may keep logs with coordinates for up to 90 days.")
+    PrivacyPolicyEntry(host)
     OutlinedTextField(city,{city=it.take(100)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),
         visualTransformation=inputNumbers(),label={LumaText("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
     if(city.isNotBlank() && !quickRetry)Primary(if(refresh) "Refresh forecast" else "Show weather"){
@@ -488,7 +490,8 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     }
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.7")
+    Group("Luma 0.9.8")
+    PrivacyPolicyEntry(host)
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
     Note("Selected wallpapers can appear on Android Home, the lock screen or both. They can stay there after Luma is uninstalled. A photo on your lock screen is visible before unlocking. The alarms permission opens supported Clock screens. Luma never sets alarms. Weather is optional. Calendar data and app names stay local.")

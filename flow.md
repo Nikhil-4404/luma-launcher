@@ -1,5 +1,7 @@
 # Luma 0.9 flows
 
+**Privacy policy.** Open from Welcome, Privacy & security, About & privacy or weather setup → read or select the offline text → Close or Back to the same screen. Reading the notice leaves Home, weather consent and saved choices unchanged.
+
 **Official release.** Check signing identity and last version → build with verified inputs and run tests → compare unsigned APK with the approved policy → sign locally → recheck package and signature → save APK, digest and record → test fresh installs and upgrades → [verify the tagged source and downloaded assets](SECURITY.md). Only a separate maintainer decision publishes a release.
 
 While Home is stopped, app changes queue for a single refresh on return. Optional clock observers share readings and unsubscribe when inactive. A failed weather refresh retains only an eligible reading for the same city. Retry while visible after one minute, then every 15 minutes. Manual retry keeps the original expiration limit.

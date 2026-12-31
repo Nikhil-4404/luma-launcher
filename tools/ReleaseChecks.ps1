@@ -1,6 +1,6 @@
 # These release expectations are independent of the generated APK.
-$LumaVersion='0.9.7'
-$LumaCode=23
+$LumaVersion='0.9.8'
+$LumaCode=24
 $LumaSigner='cc6bb1bedbe2e46e16cf22de0a0effe7097cc60a64c1a8ea69d637f30ed9d4bb'
 $LumaTools="$env:ANDROID_HOME\build-tools\36.0.0"
 
@@ -39,7 +39,7 @@ function Get-LumaApkPolicy([string]$Path) {
     }
     $entries=& $aapt list $Path
     if($LASTEXITCODE -or !$entries){throw 'Cannot list APK entries'}
-    $entries -match '(^lib/|\.(dex|so|apk|jar|p12|jks|pass|keystore|pem|key)$)' | Sort-Object
+    $entries -match '(^lib/|\.(dex|so|apk|jar|p12|pfx|jks|pass|keystore|pem|key|dpapi|lumabackup)$)' | Sort-Object
 }
 
 function Assert-LumaPackage([string]$Path) {
@@ -47,6 +47,14 @@ function Assert-LumaPackage([string]$Path) {
     if($LASTEXITCODE -or !$info -or !$info[0].StartsWith("package: name='app.cineproj.luma' versionCode='$LumaCode' versionName='$LumaVersion' ")){
         throw 'Unexpected package name, version or version code.'
     }
+    $archive=[IO.Compression.ZipFile]::OpenRead($Path)
+    try{
+        $notice=@($archive.Entries | Where-Object FullName -CEQ 'assets/PRIVACY.md')
+        if($notice.Count -ne 1 -or $notice[0].Length -lt 1 -or $notice[0].Length -gt 64KB){throw 'Missing or invalid privacy notice.'}
+        $stream=$notice[0].Open()
+        try{$hash=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash}finally{$stream.Dispose()}
+        if($hash -ne (Get-FileHash -LiteralPath "$root\PRIVACY.md" -Algorithm SHA256).Hash){throw 'Packaged privacy notice differs from PRIVACY.md.'}
+    }finally{$archive.Dispose()}
     $baseline=Get-Content -LiteralPath "$PSScriptRoot\release-policy.txt"
     $actual=Get-LumaApkPolicy $Path
     if(($actual -join [char]10) -cne ($baseline -join [char]10)){
@@ -76,7 +84,7 @@ function Get-LumaBuildDigest {
             throw "Expected one reviewed SHA-256 for $($artifact.name)."
         }
     }
-    $paths=@('app/build.gradle','app/rules.pro','app/gradle.lockfile','build.gradle','settings.gradle','gradle.properties',
+    $paths=@('PRIVACY.md','app/build.gradle','app/rules.pro','app/gradle.lockfile','build.gradle','settings.gradle','gradle.properties',
              'buildscript-gradle.lockfile','gradle/verification-metadata.xml','tools/release-policy.txt',
              'build.ps1','setup.ps1','environment.ps1','tools/ReleaseChecks.ps1')
     $paths+=Get-ChildItem -LiteralPath "$root/app/src" -File -Recurse -Force | ForEach-Object { $_.FullName.Substring($root.Length+1).Replace('\','/') }

@@ -2,12 +2,22 @@ package app.cineproj.luma
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.withResumed
 
 @Composable internal fun PrivacyCurtain(host:MainActivity,hidden:Boolean,close:()->Unit){
@@ -38,6 +48,7 @@ import androidx.lifecycle.withResumed
 
 @Composable internal fun PrivacyPanel(host:MainActivity,close:()->Unit){
     val s=host.settings
+    PrivacyPolicyEntry(host)
     Group("Device authentication")
     Note("Use your phone’s screen lock or a supported biometric. Luma receives the result only.")
     Toggle("Lock Luma settings",s.lockSettings){host.access.change(false,it)}
@@ -47,7 +58,41 @@ import androidx.lifecycle.withResumed
     CalendarPrivacy(s)
     Group("Wallpaper storage")
     RemovePrivatePhotos(host,null,close)
-    Note("Automatic backup and transfer are disabled for Luma data. Save appearance exports style settings separately.")
+    Note("Luma asks Android to exclude its data from backups and device transfers. Save appearance exports style settings separately.")
+}
+
+@Composable internal fun PrivacyPolicyEntry(host:MainActivity){
+    var open by rememberSaveable { mutableStateOf(false) }
+    Action("Privacy policy","Read offline · Data use and deletion"){open=true}
+    if(!open)return
+    val lines=remember(host){
+        host.assets.open("PRIVACY.md").bufferedReader().use { it.readLines().filter(String::isNotBlank) }
+    }
+    Dialog(onDismissRequest={open=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(color=ink,contentColor=Color.White,shape=RoundedCornerShape(24.dp),
+            modifier=Modifier.safeDrawingPadding().padding(12.dp).widthIn(max=580.dp).fillMaxWidth().fillMaxHeight(.94f)){
+            Column{
+                Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(lines.first().removePrefix("# "),Modifier.weight(1f).semantics{heading()},
+                        fontSize=20.sp,fontWeight=FontWeight.SemiBold)
+                    TextButton(onClick={open=false}){Text("Close")}
+                }
+                HorizontalDivider(color=tile)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)){
+                    SelectionContainer {
+                        Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                            for(line in lines.drop(1)){
+                                if(line.startsWith("## ")){
+                                    Text(line.removePrefix("## "),Modifier.padding(top=8.dp).semantics{heading()},
+                                        color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold,fontSize=18.sp)
+                                }else Text(line,fontSize=16.sp,lineHeight=23.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable internal fun RemovePrivatePhotos(host:MainActivity,source:Int?,close:()->Unit){

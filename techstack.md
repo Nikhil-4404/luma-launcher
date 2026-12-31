@@ -1,6 +1,6 @@
 # Luma build and storage
 
-One native Android app, `app.cineproj.luma`. Version 0.9.7, code 23. Android 10 minimum (API 29), compile and target API 36. Android Gradle Plugin 9.5.3 with [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), Kotlin and Compose compiler 2.5.0, Gradle 9.9.4, build tools 36.0.0, Java 21 toolchain and JVM 17 bytecode. Compose BOM 2025.09.01, Material 3, Activity Compose 1.11.0, Core KTX 1.17.0 and JUnit 4.13.2. This combination passed locally. Gradle and AGP are newer than the fully tested range in the [Kotlin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html).
+One native Android app, `app.cineproj.luma`. Version 0.9.8, code 24. Android 10 minimum (API 29), compile and target API 36. Android Gradle Plugin 9.5.3 with [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), Kotlin and Compose compiler 2.5.0, Gradle 9.9.4, build tools 36.0.0, Java 21 toolchain and JVM 17 bytecode. Compose BOM 2025.09.01, Material 3, Activity Compose 1.11.0, Core KTX 1.17.0 and JUnit 4.13.2. This combination passed locally. Gradle and AGP are newer than the fully tested range in the [Kotlin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html).
 
 ## Rebuild on this PC
 
@@ -17,6 +17,8 @@ For an independent checkout use `-Personal` to generate or reuse a private devel
 `environment.ps1` points to the existing JDK 21.0.11 and puts downloaded SDK components, Gradle home, emulator data and temporary paths under `.local`. Gradle also produces project-local build outputs. Project versions live in the Gradle files. Keep versions explicit and verify updates before changing them. Use `setup.ps1` for missing build tools and `setup.ps1 -Emulator` for the optional API 36 AOSP image and platform tools. The setup script checks upstream archive hashes. `tools/emulator.ps1` launches the headless test emulator on port 5580. For an alternate API 29 test, run `setup.ps1 -Android10` and `tools/emulator.ps1 -Api 29` after stopping the API 36 emulator. Each virtual device has private storage under `.local/avd`.
 
 ## Local privacy
+
+The Gradle build packages [PRIVACY.md](PRIVACY.md) as an offline asset. Compose reads the local text on opening the policy. The title, section headings and paragraphs each occupy one nonblank source line. Release checks compare the SHA-256 of that asset with the source file before and after signing. Recovery tools and credentials remain separate from the app.
 
 Version 0.9.3 keeps one in-memory settings draft for the customization session. Undo holds up to 30 snapshots of editable fields. Apply writes changed keys together. The previous appearance and favorite groups remain device-local. Rotation uses the visible Home clock, and blur runs on a bounded image off the UI thread. No new dependencies or permissions.
 
