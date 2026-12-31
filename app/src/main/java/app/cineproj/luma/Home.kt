@@ -471,6 +471,7 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
         letterSpacing=if(s.dateFormat in 2..3).10.em else 0.em)
     val sample=preview && !host.settings.weatherEnabled && s.look in listOf(1,5)
     val weatherVisible=host.settings.weatherEnabled || sample
+    val credit=weather!=null && host.settings.weatherEnabled
     val degrees=weather?.let{if(it.stale)"~${it.degrees}°" else "${it.degrees}°"}
         ?: if(sample)"24°" else if(failed)"Retry" else "…"
     val condition=if(sample)WeatherCondition.SUN else weather?.condition
@@ -502,6 +503,7 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
                         }
                     }
                 }
+                if(credit && !s.clockGlass)WeatherLink(host,WeatherCredit.FORECAST,infoStyle,edit)
                 if(smart.isNotEmpty())LumaText(smart,style=infoStyle,maxLines=1,fit=true,overflow=TextOverflow.Ellipsis)
                 if(s.event && event!=null)LumaText(event,style=infoStyle,maxLines=1,overflow=TextOverflow.Ellipsis,
                     modifier=dateTap.padding(vertical=4.dp))
@@ -509,9 +511,12 @@ private fun isLight(bitmap:android.graphics.Bitmap?,x:Float,y:Float,dim:Int,syst
             if(s.clockGlass && weatherVisible){
                 Spacer(Modifier.width(16.dp))
                 Box(Modifier.height(58.dp).width(1.dp).background(fg.copy(.38f)))
-                Column(weatherTap.padding(start=16.dp,end=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    condition?.let { Glyph(it.glyph,Modifier.size(26.dp).semantics { contentDescription=it.label },fg) }
-                    LumaText(degrees,fontSize=21.sp,color=fg,maxLines=1,fit=true)
+                Column(Modifier.padding(start=16.dp,end=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    Column(weatherTap,horizontalAlignment=Alignment.CenterHorizontally){
+                        condition?.let { Glyph(it.glyph,Modifier.size(26.dp).semantics { contentDescription=it.label },fg) }
+                        LumaText(degrees,fontSize=21.sp,color=fg,maxLines=1,fit=true)
+                    }
+                    if(credit)Box(Modifier.widthIn(max=90.dp)){WeatherLink(host,WeatherCredit.FORECAST,infoStyle,edit)}
                 }
             }
         }

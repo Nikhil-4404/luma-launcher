@@ -2,7 +2,7 @@
 
 Luma is a personal launcher for someone who wants their wallpaper and clock in view, quick access to apps, and no subscription, account or ads. The supplied pictures guide structure and clock variety. The owner's wallpaper is independent of themes.
 
-## Personal build 0.9
+## Luma 1.0
 
 - Keep the launcher responsive when a drawer gesture reverses, a package changes or the weather service is unavailable. Only observe optional device information while it is in use. Make the age of cached weather clear.
 

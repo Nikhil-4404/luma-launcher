@@ -14,6 +14,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WeatherTest {
+    @Test fun creditsUseOnlyFixedPublicLinks(){
+        assertEquals(listOf("https://open-meteo.com/","https://www.geonames.org/",
+            "https://creativecommons.org/licenses/by/4.0/"),WeatherCredit.entries.map{it.url})
+    }
+
     private class FakeConnection:HttpURLConnection(URL("https://example.invalid")){
         val closed=CountDownLatch(1)
         override fun disconnect(){closed.countDown()}

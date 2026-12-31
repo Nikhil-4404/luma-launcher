@@ -10,11 +10,11 @@ The official Android package is `app.cineproj.luma`. The SHA-256 fingerprint of 
 cc6bb1bedbe2e46e16cf22de0a0effe7097cc60a64c1a8ea69d637f30ed9d4bb
 ```
 
-For v0.9.8, use PowerShell and Android SDK Build Tools on the computer holding the APK.
+For v1.0.0, use PowerShell and Android SDK Build Tools on the computer holding the APK.
 
 ```powershell
-apksigner.bat verify --verbose --print-certs .\Luma-0.9.8.apk
-Get-FileHash .\Luma-0.9.8.apk -Algorithm SHA256
+apksigner.bat verify --verbose --print-certs .\Luma-1.0.0.apk
+Get-FileHash .\Luma-1.0.0.apk -Algorithm SHA256
 ```
 
 Require [successful signature verification](https://developer.android.com/tools/apksigner), one signer matching the fingerprint above, and the APK hash from the trusted release. Compare the certificate with your own trusted earlier copy when possible. The file hash changes with each build. Someone controlling an untrusted mirror can replace its checksum too. Keep Play Protect enabled. If Android rejects an update, keep the trusted installation and check the source and [signing identity](https://developer.android.com/studio/publish/app-signing).
@@ -41,4 +41,4 @@ Protect the GitHub account with strong two-factor authentication and limit publi
 
 After an authorized source push, run `.\tools\Verify-Release.ps1 -ForPublication` from the same checkout. It checks the approved bytes, certificate, release policy and source input digest, requires a clean tree with HEAD matching the version tag and remote main, and repeats the advisory check. It writes a verification record with the commit. It performs no upload. The maintainer supplies the record. It does not independently prove how the APK was built.
 
-Create a draft at the reviewed tag. Attach only `Luma-0.9.8.apk`, `Luma-0.9.8.apk.sha256` and `Luma-0.9.8-verification.json`. Check the draft assets before publishing. Then [verify release integrity](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity) and run `.\tools\Verify-Release.ps1 -Downloaded <path-to-downloaded-apk>` against the approved local copy. Stop distribution on any mismatch.
+Create a draft at the reviewed tag. Attach only `Luma-1.0.0.apk`, `Luma-1.0.0.apk.sha256` and `Luma-1.0.0-verification.json`. Check the draft assets before publishing. Then [verify release integrity](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity) and run `.\tools\Verify-Release.ps1 -Downloaded <path-to-downloaded-apk>` against the approved local copy. Stop distribution on any mismatch.

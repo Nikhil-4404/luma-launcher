@@ -1,6 +1,6 @@
 # Luma privacy policy
 
-Updated 30 December 2026 · Luma 0.9.8
+Updated 31 December 2026 · Luma 1.0.0
 
 Luma works without an account. The developer receives no automatic reports about you, your apps or your activity. Luma has no ads, analytics or crash reporting service. Weather is optional and is the only feature that makes internet requests from the launcher.
 
@@ -17,6 +17,8 @@ Frequently used apps is off by default. If enabled, it stores local launch count
 Weather starts off. Show weather saves the city you enter and enables automatic refresh while Luma is in use. Luma sends the text to geocoding-api.open-meteo.com over HTTPS. It sends the matched city coordinates to api.open-meteo.com for the forecast. Use a city name only. Luma does not request your GPS location.
 
 Open-Meteo sees your IP address and may retain troubleshooting logs containing coordinates for up to 90 days. Its terms are at https://open-meteo.com/en/terms.
+
+Weather data comes from https://open-meteo.com/ and place names from https://www.geonames.org/ under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Luma rounds readings, formats local times and maps weather codes to icons. Tapping a credit opens the linked site through Android. The link does not include your city or coordinates.
 
 Luma keeps forecasts in memory. A reading expires after two hours or at midnight in the selected city, whichever comes first. While visible, Luma may refresh hourly and retry failed requests.
 

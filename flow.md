@@ -1,4 +1,6 @@
-# Luma 0.9 flows
+# Luma 1.0 flows
+
+**Weather credits.** Tap a temperature on Home to see the forecast, place data source and licence. Tap Open-Meteo on Home or any source in the forecast to open the public site through Android. The URL is independent of the selected city. Editor samples never open external links. Turning off weather removes both the reading and its credit from Home.
 
 **Privacy policy.** Open from Welcome, Privacy & security, About & privacy or weather setup → read or select the offline text → Close or Back to the same screen. Reading the notice leaves Home, weather consent and saved choices unchanged.
 

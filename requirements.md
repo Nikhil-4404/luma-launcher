@@ -1,4 +1,6 @@
-# Luma 0.9.8 acceptance
+# Luma 1.0.0 acceptance
+
+- S16 Credit Open-Meteo alongside current and cached weather on Home and in the forecast. Include GeoNames, the licence and display adjustments in the forecast. Use fixed public links without location data. Keep sample readings inert and hide the Home link when weather is off.
 
 - S13 Offer a readable offline policy from Welcome, Privacy & security, About and weather setup. Opening and closing it must preserve user choices. Reject any APK whose notice differs from the repository copy.
 - S14 Support encrypted signing recovery with a separate recovery code. Verify the original signer, reject tampered data before extraction and preserve existing credentials.

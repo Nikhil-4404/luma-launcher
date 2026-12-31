@@ -1,6 +1,9 @@
 package app.cineproj.luma
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -13,8 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -30,7 +35,40 @@ private fun Int?.reading(unit:String)=this?.let {"$it$unit"} ?: "—"
         if(condition==WeatherCondition.SUN)Color(0xffffd48d) else Color.White)
 }
 
-@Composable internal fun WeatherOutlook(forecast:Forecast){
+// Credit links never include the selected city or coordinates.
+internal enum class WeatherCredit(val caption:String,val label:String,val url:String){
+    FORECAST("Weather","Open-Meteo","https://open-meteo.com/"),
+    PLACES("Places","GeoNames","https://www.geonames.org/"),
+    LICENSE("Licence","CC BY 4.0","https://creativecommons.org/licenses/by/4.0/")
+}
+
+@Composable internal fun WeatherLink(host:MainActivity,credit:WeatherCredit,
+    homeStyle:TextStyle?=null,editing:Boolean=false){
+    val action=if(editing)Modifier else Modifier.clickable(
+        role=Role.Button,onClickLabel="Open "+credit.label+" in browser"){
+        host.open(Intent(Intent.ACTION_VIEW,Uri.parse(credit.url)))
+    }
+    Column(action.padding(vertical=if(homeStyle==null)9.dp else 4.dp)){
+        if(homeStyle==null)LumaText(credit.caption,color=subtle,fontSize=12.sp)
+        LumaText(credit.label+if(editing)"" else " ↗",
+            style=homeStyle ?: TextStyle(color=MaterialTheme.colorScheme.primary),
+            face=Face.GOOGLE,numbers=null,fontWeight=FontWeight.Medium,
+            fontSize=if(homeStyle==null)14.sp else 12.sp,maxLines=1,fit=true)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun WeatherCredits(host:MainActivity){
+    Column(Modifier.fillMaxWidth().padding(top=10.dp)){
+        FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(20.dp)){
+            WeatherCredit.entries.forEach {WeatherLink(host,it)}
+        }
+        LumaText("Readings are rounded. Icons represent weather codes. Times are local to the city.",
+            color=subtle,fontSize=13.sp,lineHeight=18.sp)
+    }
+}
+
+@Composable internal fun WeatherOutlook(host:MainActivity,forecast:Forecast){
     val accent=MaterialTheme.colorScheme.primary
     val time=DateTimeFormatter.ofPattern("HH:mm")
     val day=DateTimeFormatter.ofPattern("EEE d")
@@ -56,8 +94,9 @@ private fun Int?.reading(unit:String)=this?.let {"$it$unit"} ?: "—"
             LumaText("As of ${it.format(day)} · ${it.format(time)} local time",color=subtle,fontSize=13.sp)
         }
     }
+    WeatherCredits(host)
     Group(if(forecast.stale)"Hourly forecast" else "Next 24 hours")
-    Note("Times are local to the city. Percentages show the chance of rain or snow.")
+    Note("Percentages show the chance of rain or snow.")
     key(forecast.city,forecast.observed){
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             items(forecast.hours){hour->
@@ -89,5 +128,8 @@ private fun Int?.reading(unit:String)=this?.let {"$it$unit"} ?: "—"
             }
         }
     }
-    Note("Daily chance · Low / High in °C")
+    Row(verticalAlignment=Alignment.CenterVertically){
+        LumaText("Daily chance · Low / High in °C",Modifier.weight(1f),color=subtle,fontSize=13.sp)
+        WeatherLink(host,WeatherCredit.FORECAST)
+    }
 }

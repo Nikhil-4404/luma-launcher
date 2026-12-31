@@ -1,7 +1,5 @@
 package app.cineproj.luma
 
-import android.content.Intent
-import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import androidx.activity.compose.BackHandler
@@ -473,7 +471,7 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     val refresh=active && s.city==city.trim()
     val quickRetry=refresh && weather?.stale==true && forecastFirst
     if(quickRetry)Primary("Retry now",retry)
-    if(active && weather!=null && forecastFirst)WeatherOutlook(weather)
+    if(active && weather!=null && forecastFirst)WeatherOutlook(host,weather)
     if(active && weather==null)Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
     if(!active && s.city.isNotBlank())Note("Weather is off. Confirm your saved city to resume forecasts.")
     Note("Show weather sends your city and its coordinates to Open-Meteo. No GPS. The service sees your IP and may keep logs with coordinates for up to 90 days.")
@@ -484,13 +482,11 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
         if(refresh)retry() else host.setWeather(city)
     }
     if(s.city.isNotBlank())Action(if(active)"Turn off weather" else "Forget saved city"){host.setWeather("");city=""}
-    if(active && weather!=null && !forecastFirst)WeatherOutlook(weather)
-    Action("Weather data by Open-Meteo","City data from GeoNames · Open provider website"){
-        host.open(Intent(Intent.ACTION_VIEW,Uri.parse("https://open-meteo.com/")))
-    }
+    if(!active || weather==null)WeatherCredits(host)
+    else if(!forecastFirst)WeatherOutlook(host,weather)
 }
 @Composable fun About(host:MainActivity){
-    Group("Luma 0.9.8")
+    Group("Luma 1.0.0")
     PrivacyPolicyEntry(host)
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}
