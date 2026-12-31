@@ -55,17 +55,20 @@ fun matching(apps:List<Entry>, section:Char, query:String, pins:List<String>):Li
         }
         '?' -> {
             val q=normalize(query)
-            if(q.isEmpty())return apps
+            if(q.isBlank())return apps
             val first=ArrayList<Entry>()
+            val prefixes=ArrayList<Entry>()
             val other=ArrayList<Entry>()
             for(app in apps){
                 val shown=app.key.indexOf(q)
                 val original=app.originalKey?.indexOf(q) ?: -1
                 when {
-                    shown==0 || original==0 -> first.add(app)
+                    app.key==q || app.originalKey==q -> first.add(app)
+                    shown==0 || original==0 -> prefixes.add(app)
                     shown>0 || original>0 -> other.add(app)
                 }
             }
+            if(prefixes.isNotEmpty())first.addAll(prefixes)
             if(other.isNotEmpty())first.addAll(other)
             if(first.isEmpty() && q.length in 3..48)apps.filterTo(first){
                 it.key.closePrefix(q) || it.originalKey?.closePrefix(q)==true
@@ -100,14 +103,18 @@ internal fun incrementLaunch(counts:Map<String,Int>,id:String):Map<String,Int>{
     return next
 }
 
-internal fun frequentResults(active:List<Entry>,counts:Map<String,Int>)=
-    active.filter { (counts[it.id] ?: 0)>=2 }.sortedByDescending { counts[it.id] }.take(DRAWER_COLUMNS)
+internal fun searchTarget(query:String,results:List<Entry>):Entry? =
+    if(normalize(query).isBlank())null else results.firstOrNull()
+
+internal fun frequentResults(active:List<Entry>,counts:Map<String,Int>,limit:Int=DRAWER_COLUMNS)=
+    active.filter { (counts[it.id] ?: 0)>=2 }.sortedByDescending { counts[it.id] }.take(limit)
 
 const val DRAWER_COLUMNS=4
 data class AppRow(val group:Char, val app:Entry?=null, val hint:Boolean=false, val tiles:List<Entry>?=null) {
     val id = "$group:" + (app?.id ?: tiles?.first()?.id ?: if(hint)"hint" else "heading")
 }
-class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true,grid:Boolean=false) {
+class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true,grid:Boolean=false,columns:Int=DRAWER_COLUMNS) {
+    val columnCount=if(grid)columns.coerceIn(3,6) else DRAWER_COLUMNS
     val positions=linkedMapOf<Char,Int>()
     val favorites=matching(apps,'★',"",pins)
     val rows=buildList {
@@ -115,7 +122,7 @@ class AppDirectory(apps:List<Entry>,pins:List<String>,includeEmpty:Boolean=true,
             positions[group]=size
             add(AppRow(group))
             if(entries.isEmpty())add(AppRow(group,hint=true))
-            else if(grid)entries.chunked(DRAWER_COLUMNS).forEach {add(AppRow(group,tiles=it))}
+            else if(grid)entries.chunked(columnCount).forEach {add(AppRow(group,tiles=it))}
             else entries.forEach { add(AppRow(group,it)) }
         }
         if(includeEmpty || favorites.isNotEmpty()) section('★',favorites)

@@ -17,12 +17,12 @@ internal val Page.editable get()=when(this){
     else -> false
 }
 
-private val drawerKeys=setOf("drawerStart","drawerTransparency","drawerBlur","drawerGrid","drawerTools",
+private val drawerKeys=setOf("drawerStart","drawerTransparency","drawerBlur","drawerGrid","drawerColumns","drawerTools",
     "drawerNames","textSize","rowHeight","left","hideRail","delaySeconds","railColor","railOffset","appColor",
     "railSize","railHeight","railZoom","railMarker","gearSize","gearAlpha","homeGear","icons")
 private val favoriteKeys=setOf("homePins","pinLayout","pinX","pinY","pinSize","pinLabels","pinText",
     "pinColumns","dockGap","dockGlass","dockShape","dockOpacity")
-private val gestureKeys=setOf("swipeUp","swipeDown","swipeLeft","swipeRight","hold","doubleTap","motion","haptics","systemReveal","hideStatus")
+private val gestureKeys=gestureBindings+setOf("motion","haptics","systemReveal","hideStatus")
 internal fun sectionKeys(page:Page,tab:Int)=when(page){
     Page.CLOCK->clockKeys
     Page.PINS->favoriteKeys

@@ -43,12 +43,15 @@ fun Settings.today(now:LocalDateTime=LocalDateTime.now())=
     val bmp by key(id,v){produceState(host.cachedArt(id,v)){if(value==null)value=host.art(id,v)}}
     return bmp?.asImageBitmap()
 }
-@Composable fun PreviewArt(host:MainActivity,s:Settings,dim:Int=s.dim):android.graphics.Bitmap?{
+@Composable fun PreviewArt(host:MainActivity,s:Settings,dim:Int=s.dim,expandAtEnd:Boolean=false):android.graphics.Bitmap?{
     val id=s.today()
     val art=previewImage(host,id)
     if(art!=null)Image(art,null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
     else if(id==-1)Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(s.settingsColor(),ink))),contentAlignment=Alignment.TopCenter){
-        Text("Phone wallpaper · sample background",fontSize=11.sp,color=ink,modifier=Modifier.padding(6.dp))
+        val space=if(expandAtEnd)Modifier.padding(end=50.dp) else Modifier
+        Text("Sample background",fontSize=11.sp,lineHeight=14.sp,color=Color.White,
+            modifier=space.padding(6.dp).background(ink.copy(.72f),RoundedCornerShape(10.dp))
+                .padding(horizontal=8.dp,vertical=4.dp))
     }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=dim/100f)))
     return art?.asAndroidBitmap()

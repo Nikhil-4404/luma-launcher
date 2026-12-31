@@ -89,8 +89,18 @@ internal fun forecastLifetime(observed:LocalDateTime,now:ZonedDateTime):Long{
     return minOf(MAX_AGE-age.coerceAtLeast(0),Duration.between(now,midnight).toMillis()).coerceAtLeast(0)
 }
 
+internal data class WeatherPlace(val id:Int,val name:String,val region:String,val latitude:Double,val longitude:Double){
+    val label get()=listOf(name,region).filter {it.isNotBlank()}.joinToString(", ")
+    fun valid()=id>0 && name.isNotBlank() && latitude in -90.0..90.0 && longitude in -180.0..180.0
+}
+
+// Previous releases stored only the query. A chosen ID must never drift to another match.
+internal fun resolvePlace(places:List<WeatherPlace>,id:Int)=
+    if(id==0)places.firstOrNull() else places.firstOrNull {it.id==id}
+
 // One grant shared by Home and Preview. Re-enabling the same city creates a new grant.
-internal class WeatherSession(val city:String){
+internal class WeatherSession(val city:String,val placeId:Int=0,private var point:WeatherPlace?=null){
+    fun location():WeatherPlace = point ?: requireNotNull(resolvePlace(findCities(),placeId)).also {point=it}
     val cache=ForecastCache(android.os.SystemClock::elapsedRealtime){forecast()}
     @Volatile private var revoked=false
     @Volatile private var active:HttpURLConnection?=null

@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DrawerTest {
+    @Test fun changingGridColumnsPreservesLetterJumpsFavoritesAndSuggestionOrder(){
+        val apps=List(8){Entry("a$it","App $it")}+Entry("b","Browser")
+        val counts=apps.associate {it.id to 2}
+        val pins=apps.map {it.id}.reversed()
+        for(columns in 3..6){
+            val grid=AppDirectory(apps,pins,grid=true,columns=columns)
+            assertEquals(columns,grid.columnCount)
+            assertEquals(pins.chunked(columns),grid.rows.filter {it.group=='★'}
+                .mapNotNull {row->row.tiles?.map {it.id}})
+            assertEquals(apps,grid.rows.filter {it.group!='★'}.flatMap {it.tiles.orEmpty()})
+            assertEquals('B',grid.at(grid.jump('B')))
+            assertEquals(apps.take(columns),frequentResults(apps,counts,grid.columnCount))
+        }
+        assertEquals(4,AppDirectory(apps,pins,grid=false,columns=6).columnCount)
+    }
+
     @Test fun searchesBothNamesOnceWithoutRevealingHiddenApps(){
         val clock=Entry("clock/Main","RÉVEIL")
         val apps=listOf(clock,Entry("other/Main","A reveil app"),Entry("hidden/Main","Reveil secret"))

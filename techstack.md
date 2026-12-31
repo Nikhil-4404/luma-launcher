@@ -1,6 +1,6 @@
 # Luma build and storage
 
-One native Android app, `app.cineproj.luma`. Version 1.0.0, code 25. Android 10 minimum (API 29), compile and target API 36. Android Gradle Plugin 9.5.3 with [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), Kotlin and Compose compiler 2.5.0, Gradle 9.9.4, build tools 36.0.0, Java 21 toolchain and JVM 17 bytecode. Compose BOM 2025.09.01, Material 3, Activity Compose 1.11.0, Core KTX 1.17.0 and JUnit 4.13.2. This combination passed locally. Gradle and AGP are newer than the fully tested range in the [Kotlin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html).
+One native Android app, `app.cineproj.luma`. Version 1.0.1, code 26. Android 10 minimum (API 29), compile and target API 36. Android Gradle Plugin 9.5.3 with [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), Kotlin and Compose compiler 2.5.0, Gradle 9.9.4, build tools 36.0.0, Java 21 toolchain and JVM 17 bytecode. Compose BOM 2025.09.01, Material 3, Activity Compose 1.11.0, Core KTX 1.17.0 and JUnit 4.13.2. This combination passed locally. Gradle and AGP are newer than the fully tested range in the [Kotlin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html).
 
 ## Rebuild on this PC
 

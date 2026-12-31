@@ -35,7 +35,7 @@ import kotlin.math.*
     val fonts=remember(s.fontSpec,s.face){s.fonts()}
     val pinned=remember(active,s.pins){matching(active,'★',"",s.pinned)}
     BoxWithConstraints(modifier.clip(RoundedCornerShape(if(compact)25.dp else 18.dp)).background(panel)){
-        val fg=s.inkColor(if(s.clockIsDark(PreviewArt(host,s)))ink else Color.White)
+        val fg=s.inkColor(if(s.clockIsDark(PreviewArt(host,s,expandAtEnd=expand)))ink else Color.White)
         val factor=if(compact) 1f else (maxWidth.value/370f).coerceIn(.14f,1.3f)
         val density=LocalDensity.current
         CompositionLocalProvider(LocalFonts provides fonts,LocalDensity provides Density(density.density*factor,if(compact)density.fontScale.coerceAtMost(1.2f) else 1f)){

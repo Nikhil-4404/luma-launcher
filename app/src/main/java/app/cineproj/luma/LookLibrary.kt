@@ -53,10 +53,14 @@ import org.json.JSONObject
         }}
         val customIcons=s.iconPack.isNotEmpty() || s.overrides.isNotEmpty()
         var keepIcons by remember(name){mutableStateOf(index!=null && customIcons)}
+        val named=index==null && !undo
+        var keepFavorites by remember(name){mutableStateOf(named)}
+        var keepGestures by remember(name){mutableStateOf(named)}
         var target by remember(name){mutableStateOf(if(!undo && s.syncAndroidHome && draft.wall>=0)WallpaperTarget.HOME else WallpaperTarget.PRIVATE)}
         val canChange=draft.today()!=-1
         var keep by remember(name){mutableStateOf(!canChange)}
-        val preview=remember(keep,keepIcons,draft){Settings(host,draft).apply{
+        val preview=remember(keep,keepIcons,keepFavorites,keepGestures,draft){Settings(host,draft).apply{
+            keepAssignmentsFrom(s,keepFavorites,keepGestures)
             if(keep){
                 wall=s.wall;rotate=s.rotate;dim=s.dim;saves=s.saves;rotationHours=s.rotationHours
             }
@@ -92,11 +96,18 @@ import org.json.JSONObject
                 val lock=!keep && target==WallpaperTarget.LOCK
                 if(lock)Note("Only the wallpaper changes. Android controls the lock screen clock.")
                 else{
-                    Toggle("Keep my icons",keepIcons){keepIcons=it}
+                    if(!busy){
+                        Toggle("Keep my icons",keepIcons){keepIcons=it}
+                        if(index==null || draft.pins!=s.pins){
+                            Toggle("Keep my favorites",keepFavorites){keepFavorites=it}
+                            if(keepFavorites)Note("Keep your apps, order and folders. The look sets visibility and layout.")
+                        }
+                        if(index==null)Toggle("Keep my gestures",keepGestures){keepGestures=it}
+                    }
                     if(!canChange)Note("This look uses your current wallpaper.")
                     if(!keep && preview.rotate)Note("Applies today’s image and keeps this look’s rotation schedule on Home.")
                     if(!s.weatherEnabled && draft.look in listOf(1,5))Note("Sample temperature. Choose a city in At a glance to enable weather.")
-                    if(index!=null && draft.homePins && s.pinned.isEmpty() && draft.pinned.isNotEmpty())
+                    if(index!=null && preview.homePins && s.pinned.isEmpty() && preview.pinned.isNotEmpty())
                         Note("Suggested favorites are shown. Change them under Layout → Favorites.")
                 }
                 Button(enabled=!busy,onClick=::finish,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){

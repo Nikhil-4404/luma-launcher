@@ -1,8 +1,8 @@
-# Luma 1.0.0 for Android
+# Luma 1.0.1 for Android
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
-[**Download Luma 1.0.0 for Android**](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.0/Luma-1.0.0.apk) · [Release notes and checksums](https://github.com/Nikhil-4404/luma-launcher/releases/tag/v1.0.0)
+[**Download Luma 1.0.1 · 54 MB**](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.1/Luma-1.0.1.apk) · [Release notes and checksums](https://github.com/Nikhil-4404/luma-launcher/releases/tag/v1.0.1)
 
 [Privacy policy](PRIVACY.md) · [Install](#update-or-install) · [Verify the APK](SECURITY.md) · [Build from source](#build-from-source) · [Home screen gallery](Screenshots/v080)
 
@@ -12,6 +12,14 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
   <img src="Screenshots/v081/right-end.png" width="23%" alt="Live horizontal and vertical placement controls">
   <img src="Screenshots/v081/shade-moving.png" width="23%" alt="Clock color preview during a drag">
 </p>
+
+## What changed in 1.0.1
+
+- Pressing the keyboard Search button with a blank query keeps Search open. Exact app names and aliases appear before partial matches.
+- In **Customize → Layout → Drawer & alphabet → Apps**, select **Grid** and preview 3, 4, 5 or 6 columns. The same width applies to Search. The default is four.
+- **Restore appearance** now previews the file and summarizes changes. Choose **Apply** or **Cancel**. Unspecified fields stay as they were. Personal files, app selections, privacy and weather settings stay on your device.
+- Named **Home looks** offer **Keep my favorites** and **Keep my gestures**. Both start enabled. A look can change the layout and visibility of favorites while keeping the current apps, order and folders.
+- In **At a glance**, enter a city, tap **Find city** and choose a region. The selected city is remembered across restarts. To change a previous match, tap **Find city** again.
 
 ## What changed in 1.0.0
 
@@ -33,7 +41,7 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
 ## What changed in 0.9.6
 
 - **Luma only** remains private through rotation and sync changes. Choose **Match Home now** to send the current artwork to Android.
-- **Live weather** needs confirmation once after upgrading. Open **Clock → Details → Weather & calendar** and tap **Show weather** to resume. A saved city is available to confirm or forget. Applying a style cannot restart weather.
+- **Live weather** needs confirmation once after upgrading. Open **Clock → Details → Weather & calendar** and tap **Find city** and select a result to resume. A saved city is available to confirm or forget. Applying a style cannot restart weather.
 - **Turn off weather** clears the saved city and forecast, stops retries and prevents the next request. A request already sent cannot be recalled. Open-Meteo sees the connecting IP and may retain troubleshooting logs containing coordinates for up to 90 days under its [privacy terms](https://open-meteo.com/en/terms).
 - Leaving a photo preview before applying it discards the temporary copy. The original stays in your photo library.
 
@@ -49,7 +57,7 @@ Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetp
 
 - **At a glance** offers a seven-day agenda and weather by city. Tap a day to see its events. Hide titles to display “Busy”. Tap the temperature for humidity, wind, hourly precipitation chances and daily highs and lows.
 - **Clock → Details** adds a greeting, battery level and next alarm. All three start off. With calendar access enabled, tapping the date opens the agenda.
-- **Search** tries close spellings when direct matches run out. In **Layout → Drawer & alphabet → Apps**, enable **Frequently used apps** to suggest up to four visible apps you opened at least twice through Luma. Clear counts there or turn the option off and apply. Counts stay on the device and out of saved looks and exports.
+- **Search** tries close spellings when direct matches run out. In **Layout → Drawer & alphabet → Apps**, enable **Frequently used apps** to suggest apps you opened at least twice through Luma. Suggestions fit one grid row or four visible apps in list mode. Clear counts there or turn the option off and apply. Counts stay on the device and out of saved looks and exports.
 - **Layout → Favorites → Folders & groups** lets you create a folder, rename a group, and choose members. A group can be a Home folder or a filter. Removing the folder keeps its apps pinned.
 - **Gestures** adds left and right swipes. Assign double-tap, hold or any swipe to the agenda, weather, stopwatch, alarms, alphabet or existing actions. Use blank wallpaper away from the screen edges.
 - **Day & night** switches between themes, built-in looks or saved styles. Follow Android dark mode or pick two local times. Luma applies visual changes when Home is visible. The optional artwork switch uses bundled images inside Luma and stops wallpaper rotation. It leaves Android Home and Lock unchanged.
@@ -110,6 +118,8 @@ The first build downloads Gradle and the Android build tools into `.local`, runs
 
 ## Verification
 
+For 1.0.1, 98 JVM tests passed. Android 10 and 16 emulators upgraded from 1.0.0 and kept Luma as Home. All 9 settings compared on Android 10 and all 19 on Android 16 matched. Physical OPPO testing remains open.
+
 For 1.0.0, 92 JVM tests passed. Android 10 and 16 emulators accepted clean installs and updates from 0.9.8, preserved the Home role and compared settings, and rejected a test update signed with a different key. On Android 10, the updated privacy policy opened offline and applying Autumn to Home kept the lock wallpaper. On Android 16, the system Home gesture returned to Luma and swipe-and-hold opened Android Recents. Tapping the temperature on both clock layouts opened a live forecast. The Open-Meteo link opened the browser with the provider's public homepage. Testing on a physical OPPO with Play Protect remains open.
 
 For 0.9.8, 91 JVM tests passed. Android 10 and 16 emulators opened Home after clean installs and upgrades from 0.9.7. Both rejected a test update signed with the wrong key. The offline notice was readable with no active network on Android 10. On Android 16, Luma recorded no traffic while reading the policy with weather off. Enabling weather reached the two Open-Meteo hosts. Turning weather off cleared the city and consent, and restarting Home initiated no further weather requests during the test. Physical OPPO and Play Protect checks remain open.
@@ -136,7 +146,7 @@ The 0.8.1 release passed five focused JVM tests. On the Android 16 emulator, the
 
 ## Update or install
 
-1. Copy **Luma-1.0.0.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
+1. Copy **Luma-1.0.1.apk** to your phone. Keep Play Protect on. If you have a previous version signed with the same key, open the APK and accept **Update** to preserve your data. If Android asks you to allow installs from your file manager you can switch that permission off after installation.
 2. Open **Luma**. Choose **Set as default Home** in the setup screen or the bottom preview button, then select Luma in Android’s dialog. You can change this later under **Settings → Apps → Default apps → Home app**. Wording varies by manufacturer.
 3. Press Home. If Android asks which launcher to use after the update, choose **Luma → Always**. A **Preview** button means Android still has another Home app selected. The active Home screen has no preview button. You can return to your former launcher through the same Android setting.
 

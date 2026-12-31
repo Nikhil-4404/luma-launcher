@@ -43,16 +43,17 @@ class LumaApplication : android.app.Application(){
     val options by lazy { Settings(this) }
     internal var weather by mutableStateOf<WeatherSession?>(null)
         private set
-    fun setWeather(city:String){
+    internal fun setWeather(city:String,place:WeatherPlace?){
+        require(city.isBlank() || place?.valid()==true)
         weather?.revoke()
-        options.setWeather(city)
-        weather=if(options.weatherEnabled)WeatherSession(options.city) else null
+        options.setWeather(city,place?.id ?: 0)
+        weather=if(options.weatherEnabled)WeatherSession(options.city,options.weatherPlaceId,place) else null
     }
     val wallpaperSync by lazy { HomeWallpaperSync(this) }
     var importing by mutableStateOf(false)
     override fun onCreate(){
         super.onCreate()
-        if(options.weatherEnabled)weather=WeatherSession(options.city)
+        if(options.weatherEnabled)weather=WeatherSession(options.city,options.weatherPlaceId)
         // A new process has no pending editor. Sweep imports interrupted by process death.
         temporaryArtwork(filesDir,cacheDir).forEach { it.delete() }
     }
@@ -64,7 +65,7 @@ open class MainActivity : ComponentActivity() {
     val access=DeviceAccess(this)
     val preview get()=this is PreviewActivity
     val wallpaperSync get()=(application as LumaApplication).wallpaperSync
-    fun setWeather(city:String)=(application as LumaApplication).setWeather(city)
+    internal fun setWeather(city:String,place:WeatherPlace?=null)=(application as LumaApplication).setWeather(city,place)
     val icons=SmallImages<String>(8){id->
         packageManager.getActivityIcon(checkNotNull(ComponentName.unflattenFromString(id))).toBitmap(96,96)
     }
@@ -241,8 +242,10 @@ open class MainActivity : ComponentActivity() {
             message(if(ok)"Appearance saved" else "Could not save file")
         }
     }
+    internal var pendingAppearance by mutableStateOf<Map<String,Any>?>(null)
     private val readStyle=registerForActivityResult(OpenDocument()){uri ->
         if(uri!=null) lifecycleScope.launch {
+            val request=epoch
             runCatching {
                 val text=withContext(Dispatchers.IO){
                     require(validDocument(uri.scheme,uri.authority))
@@ -250,9 +253,9 @@ open class MainActivity : ComponentActivity() {
                         s.readLimited(16384).decodeToString(throwOnInvalidSequence=true)
                     }
                 }
-                val includesWallpaper=settings.restoreFile(this@MainActivity,text)
-                if(includesWallpaper)wallpaperSync.disconnect()
-                message(if(includesWallpaper)"Appearance restored" else "Appearance restored. Kept your current wallpaper.")
+                if(request!=epoch || currentPage.value!=Page.HOME)return@launch
+                pendingAppearance=settings.readStyleFile(this@MainActivity,text)
+                currentPage.value=Page.RESTORE
             }.onFailure { message("Choose a valid Luma appearance file") }
         }
     }
@@ -450,6 +453,7 @@ open class MainActivity : ComponentActivity() {
         // Reset navigation before invalidating access. A protected editor must
         // never prompt again just because Android delivered the Home intent.
         currentPage.value=Page.HOME
+        pendingAppearance=null
         access.cancel()
         access.lock()
         setIntent(intent)
@@ -498,16 +502,27 @@ private fun WeatherSession.fetch(url:String):JSONObject{
         conn.inputStream.use {JSONObject(String(it.readLimited(WEATHER_BYTES),Charsets.UTF_8))}
     }
 }
+internal fun WeatherSession.findCities():List<WeatherPlace>{
+    val matches=fetch("https://geocoding-api.open-meteo.com/v1/search?count=10&name="+Uri.encode(city))
+        .optJSONArray("results") ?: return emptyList()
+    return (0 until minOf(matches.length(),10)).mapNotNull {i->
+        val point=matches.optJSONObject(i) ?: return@mapNotNull null
+        val name=point.optString("name").trim().take(100)
+        val region=listOf("admin2","admin1","country").map {point.optString(it).trim().take(100)}
+            .filter {it.isNotBlank() && it!=name}.distinct().joinToString(", ")
+        WeatherPlace(point.optInt("id"),name,region,point.optDouble("latitude"),point.optDouble("longitude"))
+            .takeIf {it.valid()}
+    }.distinctBy {it.id}
+}
+
 internal fun WeatherSession.forecast():Forecast{
-    val point=fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+Uri.encode(city))
-        .getJSONArray("results").getJSONObject(0)
-    val lat=point.getDouble("latitude")
-    val lon=point.getDouble("longitude")
-    require(lat in -90.0..90.0 && lon in -180.0..180.0)
+    val point=location()
+    val lat=point.latitude
+    val lon=point.longitude
     val data=fetch("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon"+
         "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day"+
         "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"+
         "&daily=temperature_2m_min,temperature_2m_max,weather_code,precipitation_probability_max"+
         "&timezone=auto&forecast_days=7")
-    return readForecast(point.getString("name")+", "+point.optString("country_code"),data)
+    return readForecast(point.label,data)
 }

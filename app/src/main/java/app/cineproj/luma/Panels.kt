@@ -44,6 +44,8 @@ import androidx.compose.ui.window.Dialog
 import org.json.JSONObject
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable fun Action(label:String,note:String="",onClick:()->Unit){
     Row(Modifier.fillMaxWidth().heightIn(min=55.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick=onClick)
@@ -149,12 +151,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 @Composable fun Panels(host:MainActivity,page:Page,active:List<Entry>,picked:Entry?,candidate:Int,weather:Forecast?,
                        failed:Boolean,retry:()->Unit,back:()->Unit,go:(Page)->Unit,preview:(Int)->Unit){
     val s=host.settings
-    if(page==Page.STYLES){
+    if(page==Page.STYLES || page==Page.RESTORE){
         Surface(color=charcoal,contentColor=Color.White,modifier=Modifier.fillMaxSize().clickable(
             interactionSource=null,indication=null,onClick={})){
             Box(Modifier.safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                 CompositionLocalProvider(LocalFonts provides FontSet(Face.GOOGLE)){
-                    Column(Modifier.widthIn(max=580.dp).fillMaxSize()){LookLibrary(host,active,back,go)}
+                    Column(Modifier.widthIn(max=580.dp).fillMaxSize()){
+                        if(page==Page.STYLES)LookLibrary(host,active,back,go)
+                        else host.pendingAppearance?.let {RestorePreview(host,it,active,back){go(Page.HOME)}}
+                    }
                 }
             }
         }
@@ -466,7 +471,10 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
 }
 @Composable private fun WeatherPanel(host:MainActivity,weather:Forecast?,failed:Boolean,retry:()->Unit,forecastFirst:Boolean=false){
     val s=host.settings
-    var city by remember(s.city){mutableStateOf(s.city)}
+    val grant=(host.application as LumaApplication).weather
+    var city by remember(s.city,grant){mutableStateOf(s.city)}
+    var lookup by remember(grant){mutableStateOf<WeatherSession?>(null)}
+    val focus=LocalFocusManager.current
     val active=s.weatherEnabled
     val refresh=active && s.city==city.trim()
     val quickRetry=refresh && weather?.stale==true && forecastFirst
@@ -474,19 +482,59 @@ fun previewTime()=LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm"))
     if(active && weather!=null && forecastFirst)WeatherOutlook(host,weather)
     if(active && weather==null)Note(if(failed)"Weather unavailable. Check your connection or try another city." else "Loading weather…")
     if(!active && s.city.isNotBlank())Note("Weather is off. Confirm your saved city to resume forecasts.")
-    Note("Show weather sends your city and its coordinates to Open-Meteo. No GPS. The service sees your IP and may keep logs with coordinates for up to 90 days.")
+    Note("Find city sends your search to Open-Meteo. Choosing a result enables forecasts using that city's coordinates. No GPS. The service sees your IP and may keep logs with coordinates for up to 90 days.")
     PrivacyPolicyEntry(host)
     OutlinedTextField(city,{city=it.take(100)},textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),
         visualTransformation=inputNumbers(),label={LumaText("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    if(city.isNotBlank() && !quickRetry)Primary(if(refresh) "Refresh forecast" else "Show weather"){
-        if(refresh)retry() else host.setWeather(city)
+    if(refresh && !quickRetry)Primary("Refresh forecast",retry)
+    if(city.isNotBlank()){
+        val find={
+            focus.clearFocus()
+            lookup=WeatherSession(city.trim())
+        }
+        if(refresh)Action("Find city","Choose another match for this name",find)
+        else Primary("Find city",find)
+    }
+    lookup?.let {request->
+        CityPicker(host,request,{lookup=null}){place->
+            if(lookup===request && (host.application as LumaApplication).weather===grant){
+                lookup=null
+                host.setWeather(request.city,place)
+            }
+        }
     }
     if(s.city.isNotBlank())Action(if(active)"Turn off weather" else "Forget saved city"){host.setWeather("");city=""}
     if(!active || weather==null)WeatherCredits(host)
     else if(!forecastFirst)WeatherOutlook(host,weather)
 }
+@Composable private fun CityPicker(host:MainActivity,request:WeatherSession,cancel:()->Unit,choose:(WeatherPlace)->Unit){
+    var matches by remember(request){mutableStateOf<List<WeatherPlace>?>(null)}
+    var failed by remember(request){mutableStateOf(false)}
+    DisposableEffect(request){onDispose {request.revoke()}}
+    LaunchedEffect(request){
+        val result=withContext(Dispatchers.IO){runCatching {request.findCities()}.getOrNull()}
+        failed=result==null
+        matches=result.orEmpty()
+    }
+    AlertDialog(onDismissRequest=cancel,title={Text("Choose a city")},text={
+        Column(Modifier.verticalScroll(rememberScrollState())){
+            when {
+                failed->Note("City search unavailable. Check your connection and try again.")
+                matches==null->LinearProgressIndicator(Modifier.fillMaxWidth())
+                matches.isNullOrEmpty()->Note("No cities found. Check the spelling or include a region.")
+                else->{
+                    Note("Tap a city to show its weather.")
+                    matches.orEmpty().forEach {place->
+                        Action(place.name,place.region){choose(place)}
+                    }
+                }
+            }
+            WeatherLink(host,WeatherCredit.PLACES)
+        }
+    },confirmButton={TextButton(onClick=cancel){Text("Cancel")}})
+}
 @Composable fun About(host:MainActivity){
-    Group("Luma 1.0.0")
+    Group("Luma 1.0.1")
     PrivacyPolicyEntry(host)
     Note("Hold an app to rename, pin, hide or uninstall it. Built-in apps have Android app info. Hold the wallpaper to reopen Customize. Hold the clock to edit its placement and size.")
     Action("Android Home settings","Select another launcher at any time"){host.homeSettings()}

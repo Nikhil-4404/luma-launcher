@@ -183,10 +183,18 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     if(inDrawer && s.drawerGrid){
         Column(cell.padding(horizontal=2.dp,vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
             verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)){
-            if(s.icons)AppArt(host,s,entry,s.drawerIconSize.dp)
-            if(showName)LumaText(entry.title,Modifier.fillMaxWidth(),fontSize=fonts.labelSize(s.textSize).sp,
-                color=color,face=fonts.apps,textAlign=TextAlign.Center,style=rowTextStyle,
-                maxLines=1,fit=true,overflow=TextOverflow.Ellipsis)
+            if(s.icons)Box(Modifier.widthIn(max=s.drawerIconSize.dp).aspectRatio(1f)){
+                AppArt(host,s,entry,s.drawerIconSize.dp)
+            }
+            if(showName){
+                // In dense grids, fit the row as a whole so adjacent labels share a baseline.
+                val size=fonts.labelSize(s.textSize)
+                val dense=s.drawerColumns>DRAWER_COLUMNS
+                val label=if(dense)(size*DRAWER_COLUMNS/s.drawerColumns).coerceAtLeast(11f) else size
+                LumaText(entry.title,Modifier.fillMaxWidth(),fontSize=label.sp,
+                    color=color,face=fonts.apps,textAlign=TextAlign.Center,style=rowTextStyle,
+                    maxLines=1,fit=!dense,overflow=TextOverflow.Ellipsis)
+            }
         }
         return
     }
@@ -204,12 +212,12 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     }
 }
 
-@Composable private fun GridLine(host:MainActivity,s:Settings,apps:List<Entry>,launch:(Entry)->Unit,hold:(Entry)->Unit){
+@Composable private fun GridLine(host:MainActivity,s:Settings,apps:List<Entry>,columns:Int,launch:(Entry)->Unit,hold:(Entry)->Unit){
     Row(Modifier.fillMaxWidth()){
         for(app in apps)key(app.id){
             Box(Modifier.weight(1f)){AppItem(host,app,{launch(app)},{hold(app)},true,s)}
         }
-        if(apps.size<DRAWER_COLUMNS)Spacer(Modifier.weight((DRAWER_COLUMNS-apps.size).toFloat()))
+        if(apps.size<columns)Spacer(Modifier.weight((columns-apps.size).toFloat()))
     }
 }
 
@@ -219,9 +227,10 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
     query:String,search:(String)->Unit,openSearch:()->Unit,close:()->Unit,
     launch:(Entry)->Unit,hold:(Entry)->Unit,menu:()->Unit,s:Settings=host.settings,preview:Boolean=false
 ){
+    val columns=directory.columnCount
     val frequent=if(searching && query.isBlank() && s.frequentApps){
         val counts=s.launchCounts
-        remember(active,counts){frequentResults(active,counts)}
+        remember(active,counts,columns){frequentResults(active,counts,columns)}
     }else emptyList()
     val results=remember(active,query,searching,frequent){
         when {
@@ -231,7 +240,7 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
         }
     }
     val density=LocalDensity.current
-    val resultRows=remember(results,s.drawerGrid){if(s.drawerGrid)results.chunked(DRAWER_COLUMNS) else emptyList()}
+    val resultRows=remember(results,s.drawerGrid,columns){if(s.drawerGrid)results.chunked(columns) else emptyList()}
     val closeNow by rememberUpdatedState(close)
     val drag=remember(scroll,density,travel,reveal){
         object:NestedScrollConnection {
@@ -261,7 +270,7 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
                 OutlinedTextField(query,search,textStyle=LocalTextStyle.current.copy(fontFamily=LocalFonts.current.ui.family),visualTransformation=inputNumbers(),placeholder={LumaText("Search apps")},modifier=Modifier.weight(1f).focusRequester(focus),
                     shape=RoundedCornerShape(24.dp),singleLine=true,
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                    keyboardActions=KeyboardActions(onSearch={(frequent.firstOrNull() ?: results.firstOrNull())?.let(launch)}))
+                    keyboardActions=KeyboardActions(onSearch={searchTarget(query,results)?.let(launch)}))
                 LaunchedEffect(Unit){focus.requestFocus()}
                 IconButton(onClick=menu){ Icon(Icons.Default.Settings,"Luma settings") }
             }
@@ -286,17 +295,17 @@ private val rowTextStyle=TextStyle(shadow=Shadow(Color.Black.copy(.72f),Offset(1
                         searching -> {
                             if(frequent.isNotEmpty()){
                                 item("frequentTitle"){AppHeading("Frequently used")}
-                                if(s.drawerGrid)item("frequentRow"){GridLine(host,s,frequent,launch,hold)}
+                                if(s.drawerGrid)item("frequentRow"){GridLine(host,s,frequent,columns,launch,hold)}
                                 else items(frequent,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s) }
                                 if(results.isNotEmpty())item("otherTitle"){AppHeading("More apps")}
                             }
-                            if(s.drawerGrid)items(resultRows,key={it.first().id}){GridLine(host,s,it,launch,hold)}
+                            if(s.drawerGrid)items(resultRows,key={it.first().id}){GridLine(host,s,it,columns,launch,hold)}
                             else items(results,key={it.id}){ app->AppItem(host,app,{launch(app)},{hold(app)},true,s) }
                         }
                         directory.rows.isEmpty()->item{Note("No visible apps")}
                         else -> items(directory.rows,key={it.id},contentType={if(it.app!=null || it.tiles!=null)"app" else "heading"}) { row ->
                             val app=row.app
-                            if(row.tiles!=null)GridLine(host,s,row.tiles,launch,hold)
+                            if(row.tiles!=null)GridLine(host,s,row.tiles,columns,launch,hold)
                             else if(app!=null)AppItem(host,app,{launch(app)},{hold(app)},true,s)
                             else if(row.hint)Note("Hold an app to add a favorite.")
                             else AppHeading(if(row.group=='★')"Favorites" else row.group.toString())

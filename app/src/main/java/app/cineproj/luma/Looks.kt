@@ -29,6 +29,7 @@ val clockKeys=setOf("style","scale","detailScale","posX","posY","date","hour","d
 val iconKeys=setOf("iconMode","iconShape","iconColor","drawerIconSize","drawerNames","iconChoices","iconPack",
     "icons","pinSize","iconLink","flatIcons","iconGap","dockGap","dockGlass","glassBlur","glassAlpha")
 val colorKeys=setOf("accentColor","clockColor","iconColor","appColor","railColor","followColors","autoText")
+internal val gestureBindings=setOf("swipeUp","swipeDown","swipeLeft","swipeRight","hold","doubleTap")
 val iconNames=listOf("Original","Tonal","Outline","Pixel")
 val shapes=listOf("Circle","Squircle","Rounded","Square","Leaf")
 val datePatterns=listOf("EEE, d MMM","EEEE, d MMMM","EEE  /  dd MMM","EEEE  ·  d MMMM","dd.MM.yyyy","EEE d MMM")
@@ -64,6 +65,15 @@ fun suggestedApps(apps:List<Entry>):List<Entry>{
 }
 
 fun Settings.looksJson()=runCatching {JSONObject(savedLooks)}.getOrElse {JSONObject()}
+internal fun retainedAssignments(current:Map<String,Any>,keepFavorites:Boolean,keepGestures:Boolean)=
+    current.filterKeys {key->
+        (keepFavorites && (key=="pins" || key=="pinGroups")) || (keepGestures && key in gestureBindings)
+    }
+
+internal fun Settings.keepAssignmentsFrom(current:Settings,keepFavorites:Boolean,keepGestures:Boolean){
+    if(keepFavorites || keepGestures)loadDraft(retainedAssignments(current.snapshot(),keepFavorites,keepGestures))
+}
+
 fun Settings.localLook()=JSONObject(export(localLook=true)).put("iconChoices",iconChoices).put("iconPack",iconPack)
     .put("pins",pins).put("pinGroups",pinGroups).put("imageVersion",if(wall==-2)photoVersion else cropVersion)
 fun Settings.rememberPrevious(){previousLook=localLook().toString()}

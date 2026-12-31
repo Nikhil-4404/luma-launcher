@@ -104,7 +104,7 @@ import org.json.JSONObject
             SectionTitle("Luma")
             Action(if(host.defaultHome)"Change default Home" else "Set as default Home"){host.setHome()}
             Action("Save appearance","Export without photos or app data"){host.backup(s)}
-            Action("Restore appearance","Replace style settings from a file"){session.finish(restore)}
+            Action("Restore appearance","Preview a style file before applying"){session.finish(restore)}
             Action("Privacy & security","App locks, calendar and saved photos"){open(Page.PRIVACY)}
             Action("About & privacy","Help, data use and font credits"){open(Page.ABOUT)}
         }

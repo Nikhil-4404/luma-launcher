@@ -51,7 +51,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 data class Placement(val x:Float,val y:Float,val scale:Int)
 fun Settings.placement()=Placement(posX,posY,scale)
 
-enum class Page { PRIVACY, STYLES, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, DRAWER, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT, AGENDA, SCHEDULE }
+enum class Page { PRIVACY, STYLES, RESTORE, ART, PALETTE, FONTS, LOCK, ADD_PINS, POSITION, TIME_ACTION, TIME_PICKER, WATCH, HOME, INTRO, MENU, CLOCK, LOOKS, WALLS, THEME, DRAWER, DETAILS, APP, HIDDEN, PINS, WEATHER, ABOUT, AGENDA, SCHEDULE }
 val ink=Color(0xff111318)
 val tile=Color(0xff21242a)
 val subtle=Color(0xffbfc1c7)
@@ -120,7 +120,9 @@ val warm=Color(0xffffc08c)
     LaunchedEffect(dynamic){if(s.followColors && dynamic!=null)s.accentColor=dynamic.toArgb()}
     val accent=s.settingsColor()
     val active=remember(host.entries,s.aliases,s.hidden){visibleApps(host.entries,s.blocked,s.names())}
-    val directory=remember(active,s.pins,s.drawerGrid){AppDirectory(active,s.pinned,includeEmpty=false,grid=s.drawerGrid)}
+    val directory=remember(active,s.pins,s.drawerGrid,s.drawerColumns){
+        AppDirectory(active,s.pinned,includeEmpty=false,grid=s.drawerGrid,columns=s.drawerColumns)
+    }
     // A pointer gesture may outlive the first asynchronous package load.
     val currentDirectory by rememberUpdatedState(directory)
     val state=rememberLazyListState()
@@ -135,6 +137,7 @@ val warm=Color(0xffffc08c)
     fun clear(){browsing=false;rail=false;reveal.release()}
     val access=host.access
     fun go(p:Page){
+        if(page==Page.RESTORE && p!=Page.RESTORE)host.pendingAppearance=null
         if(page==Page.WALLS && p!=Page.WALLS)host.discardPendingPhoto()
         if(p.editable && !page.editable)editor=EditSession(host)
         if(p!=page)access.cancel()

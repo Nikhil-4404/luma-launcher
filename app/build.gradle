@@ -9,8 +9,8 @@ android {
         applicationId 'app.cineproj.luma'
         minSdk 29
         targetSdk 36
-        versionCode 25
-        versionName '1.0.0'
+        versionCode 26
+        versionName '1.0.1'
     }
     signingConfigs {
         debug { storeFile rootProject.file('.local/android/debug.keystore') }

@@ -1,4 +1,10 @@
-# Luma 1.0.0 acceptance
+# Luma 1.0.1 acceptance
+
+- H14 Keyboard search must ignore empty and normalized blank queries. Exact visible or original names precede prefixes, then substrings and the existing fallback for typos. Hidden apps remain excluded.
+- H15 Offer 3–6 columns in drawer preview, drawer, search and suggestion rows. Use four by default. Persist the choice and maintain valid alphabet jumps.
+- V12 Read an appearance file into a validated preview. Leave live settings and Android wallpapers unchanged until confirmation. Apply only selected, present, portable fields. Support retaining gestures and current wallpaper.
+- V13 Allow users to keep favorite selection, order and folders independently of gesture bindings in a saved look. Show the same choices in preview and on Home.
+- G3 Look up cities only after explicit submission. Present matching regions, remember the chosen location by ID and never substitute a different ID after restart. Retain the old selection on cancel. Exclude location data from styles and clear it on disable.
 
 - S16 Credit Open-Meteo alongside current and cached weather on Home and in the forecast. Include GeoNames, the licence and display adjustments in the forecast. Use fixed public links without location data. Keep sample readings inert and hide the Home link when weather is off.
 

@@ -15,10 +15,10 @@ private val portable = setOf("drawerStart","drawerTransparency","homePins","pinL
     "showBattery","showAlarm","showGreeting",
     "delaySeconds","left","theme","wall","rotationHours","dim","darkText","icons","textSize","rowHeight","face","fontSpec","rotate","saves",
     "look","accentColor","clockColor","appColor","railColor","iconColor","iconMode","iconShape","drawerIconSize","iconGap",
-    "drawerNames","drawerGrid","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign",
+    "drawerNames","drawerGrid","drawerColumns","clockGlass","dockGlass","glassAlpha","glassBlur","clockShadow","dateFormat","dateAlign",
     "twoTone","railSize","railHeight","railOffset","railMarker","railZoom","flatIcons","iconLink","followColors","drawerBlur",
     "dockGap","gearSize","gearAlpha","drawerTools")
-private val keepWallpaper = setOf("wall","rotate","rotationHours","saves","dim")
+internal val keepWallpaper = setOf("wall","rotate","rotationHours","saves","dim")
 private val localStyle = setOf("iconPack","iconChoices","pins","pinGroups")
 internal val editorKeys = (portable-keepWallpaper)+localStyle+setOf("timeTarget","timeAction","frequentApps")
 internal fun fileAppearanceKeys(image:Int?) =
@@ -32,6 +32,7 @@ class Settings(context: Context,source:Settings?=null) {
     private fun values()=options.mapValues {it.value.read()}
     internal var beforeChange:(()->Unit)?=null
     internal fun snapshot()=editorKeys.associateWith {options.getValue(it).read()}
+    internal fun differences(changes:Map<String,Any>)=changes.filter {(key,value)->options.getValue(key).read()!=value}
     internal fun loadDraft(values:Map<String,Any>){
         check(draft)
         values.forEach {(name,value)->options.getValue(name).assign(name,value)}
@@ -157,11 +158,14 @@ class Settings(context: Context,source:Settings?=null) {
     var lockHidden by Option(false)
     var city by Option("")
         private set
+    var weatherPlaceId by Option(0)
+        private set
     // A legacy city can prefill the form. Only a new submission authorizes a request.
     private var weatherAllowed by Option(false)
     val weatherEnabled get()=weatherAllowed && city.isNotBlank()
-    fun setWeather(value:String)=batchUpdate {
+    internal fun setWeather(value:String,placeId:Int)=batchUpdate {
         city=value.trim()
+        weatherPlaceId=if(city.isEmpty())0 else placeId
         weatherAllowed=city.isNotEmpty()
     }
     var hideStatus by Option(true)
@@ -231,6 +235,7 @@ class Settings(context: Context,source:Settings?=null) {
     var followColors by Option(false)
     var drawerBlur by Option(0)
     var drawerGrid by Option(false)
+    var drawerColumns by Option(4)
     var frequentApps by Option(false)
     private var counts by Option("{}")
     internal val launchCounts by derivedStateOf {
@@ -324,7 +329,8 @@ class Settings(context: Context,source:Settings?=null) {
         values().filterKeys { it in keys }.forEach { (k,v) ->json.put(k,v) }
         return json.toString()
     }
-    fun restoreFile(context:Context,data:String):Boolean {
+    // Decode into a draft. A partial file can only change the settings it contains.
+    internal fun readStyleFile(context:Context,data:String):Map<String,Any> {
         val j=JSONObject(data)
         for(key in portable)if(j.has(key)){
             val value=j.get(key)
@@ -335,13 +341,11 @@ class Settings(context: Context,source:Settings?=null) {
                 else -> value is String
             })
         }
-        val keys=fileAppearanceKeys(if(j.has("wall"))j.getInt("wall") else null)
-        require(keys.any {j.has(it)})
+        val keys=fileAppearanceKeys(if(j.has("wall"))j.getInt("wall") else null).filter {j.has(it)}
+        require(keys.isNotEmpty())
         val next=Settings(context,this)
         next.readAppearance(j)
-        rememberPrevious()
-        applyFrom(next,keys)
-        return "wall" in keys
+        return keys.associateWith {next.options.getValue(it).read()}
     }
     internal fun readAppearance(j:JSONObject) {
         check(draft)
@@ -418,6 +422,7 @@ class Settings(context: Context,source:Settings?=null) {
         followColors=j.optBoolean("followColors",false)
         drawerBlur=num("drawerBlur",0,0,32)
         drawerGrid=j.optBoolean("drawerGrid",false)
+        drawerColumns=num("drawerColumns",4,3,6)
         dockGap=num("dockGap",14,0,40)
         gearSize=num("gearSize",49,39,64)
         gearAlpha=num("gearAlpha",86,0,100)

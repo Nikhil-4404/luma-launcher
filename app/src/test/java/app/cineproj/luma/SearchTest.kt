@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SearchTest {
+    @Test fun keyboardSearchNeedsANonemptyNormalizedQueryAndAResult(){
+        val apps=listOf(Entry("a","Alarm"))
+        for(q in listOf("","  ","\u0301"," \u0301 \u0300 ")){
+            assertNull(searchTarget(q,apps))
+        }
+        assertNull(searchTarget("clock",emptyList()))
+        assertEquals(apps.first(),searchTarget(" alarm ",apps))
+    }
+
+    @Test fun exactShownAndOriginalNamesBeatPrefixesEvenAfterRenaming(){
+        val apps=listOf(Entry("prefix","Mail Pro"),Entry("original","Mail"),Entry("exact","Inbox"),
+            Entry("other","My mail"),Entry("hidden","Mail"))
+        val visible=visibleApps(apps,setOf("hidden"),mapOf("prefix" to "A","original" to "Z","exact" to "Máil"))
+        val results=matching(visible,'?'," MAIL ",emptyList())
+        assertEquals(listOf("exact","original","prefix","other"),results.map { it.id })
+        assertEquals("exact",searchTarget(" MAIL ",results)?.id)
+    }
+
     @Test fun typosMatchShownAndOriginalWordPrefixes(){
         val clock=Entry("clock/Main","Réveil Clock")
         val visible=visibleApps(listOf(clock,Entry("hide/Main","Secret")),setOf("hide/Old"),

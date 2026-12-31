@@ -3,7 +3,6 @@ package app.cineproj.luma
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,22 +19,33 @@ import androidx.compose.ui.window.DialogProperties
 @Composable fun DrawerEditor(host:MainActivity,s:Settings,active:List<Entry>,back:()->Unit,apply:()->Unit){
     var tab by remember {mutableIntStateOf(0)}
     var large by remember {mutableStateOf(false)}
-    val directory=remember(active,s.pins,s.drawerGrid){AppDirectory(active,s.pinned,includeEmpty=false,grid=s.drawerGrid)}
+    val directory=remember(active,s.pins,s.drawerGrid,s.drawerColumns){
+        AppDirectory(active,s.pinned,includeEmpty=false,grid=s.drawerGrid,columns=s.drawerColumns)
+    }
     EditorFrame("App drawer",back,apply,
         {modifier->
             Box(modifier.clip(RoundedCornerShape(23.dp)).background(panel)){
                 DrawerPreview(host,s,active,directory,true)
-                IconButton(onClick={large=true},modifier=Modifier.align(if(s.left)Alignment.TopEnd else Alignment.TopStart)
-                    .padding(6.dp).background(ink.copy(.68f),CircleShape)
-                    .semantics {contentDescription="Expand drawer preview"}){
-                    Glyph("full",Modifier.size(20.dp),Color.White)
-                }
             }
         },
-        {StudioTabs(listOf("Apps","Alphabet","Buttons"),tab){tab=it}}){
+        {
+            Row(Modifier.fillMaxWidth()){
+                Box(Modifier.weight(1f)){
+                    StudioTabs(listOf("Apps","Alphabet","Buttons"),tab){tab=it}
+                }
+                IconButton(onClick={large=true},modifier=Modifier.padding(top=3.dp)
+                    .semantics {contentDescription="Expand drawer preview"}){
+                    Glyph("full",Modifier.size(20.dp),studioTint())
+                }
+            }
+        }){
         when(tab){
             0->{
                 Options(listOf("List","Grid"),if(s.drawerGrid)1 else 0){s.drawerGrid=it==1}
+                if(s.drawerGrid){
+                    SectionTitle("Grid columns")
+                    Options(listOf("3","4","5","6"),s.drawerColumns-3){s.drawerColumns=it+3}
+                }
                 StudioSlider("Opening position",s.drawerStart,0..60){s.drawerStart=it}
                 StudioSlider("Wallpaper transparency",s.drawerTransparency,0..100){s.drawerTransparency=it}
                 if(android.os.Build.VERSION.SDK_INT>=31 && s.today()!=-1)
@@ -52,7 +62,7 @@ import androidx.compose.ui.window.DialogProperties
                 SectionTitle("Search")
                 PanelGroup{
                     Toggle("Frequently used apps",s.frequentApps){s.frequentApps=it}
-                    Note("Show up to four apps after opening them twice in Luma. Launch counts stay on this phone. Turn off and apply to erase them.")
+                    Note("Show up to ${directory.columnCount} apps after opening them twice in Luma. Launch counts stay on this phone. Turn off and apply to erase them.")
                     if(host.settings.launchCounts.isNotEmpty()){
                         var confirm by remember {mutableStateOf(false)}
                         TextButton(onClick={confirm=true}){Text("Clear launch counts")}
@@ -103,7 +113,7 @@ import androidx.compose.ui.window.DialogProperties
 
 @Composable private fun DrawerPreview(host:MainActivity,s:Settings,active:List<Entry>,directory:AppDirectory,compact:Boolean){
     val scroll=rememberLazyListState()
-    LaunchedEffect(s.drawerStart,s.drawerGrid){scroll.requestScrollToItem(0)}
+    LaunchedEffect(s.drawerStart,s.drawerGrid,s.drawerColumns){scroll.requestScrollToItem(0)}
     val fonts=remember(s.fontSpec,s.face){s.fonts()}
     val density=LocalDensity.current
     val scale=if(compact)Density(density.density*.78f,density.fontScale) else density

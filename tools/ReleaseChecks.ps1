@@ -1,6 +1,6 @@
 # These release expectations are independent of the generated APK.
-$LumaVersion='1.0.0'
-$LumaCode=25
+$LumaVersion='1.0.1'
+$LumaCode=26
 $LumaSigner='cc6bb1bedbe2e46e16cf22de0a0effe7097cc60a64c1a8ea69d637f30ed9d4bb'
 $LumaTools="$env:ANDROID_HOME\build-tools\36.0.0"
 

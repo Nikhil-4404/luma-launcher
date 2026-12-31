@@ -1,6 +1,6 @@
 # Luma privacy policy
 
-Updated 31 December 2026 · Luma 1.0.0
+Updated 31 December 2026 · Luma 1.0.1
 
 Luma works without an account. The developer receives no automatic reports about you, your apps or your activity. Luma has no ads, analytics or crash reporting service. Weather is optional and is the only feature that makes internet requests from the launcher.
 
@@ -14,7 +14,9 @@ Frequently used apps is off by default. If enabled, it stores local launch count
 
 ## Weather and internet access
 
-Weather starts off. Show weather saves the city you enter and enables automatic refresh while Luma is in use. Luma sends the text to geocoding-api.open-meteo.com over HTTPS. It sends the matched city coordinates to api.open-meteo.com for the forecast. Use a city name only. Luma does not request your GPS location.
+Weather starts off. Tapping Find city sends the text you entered to geocoding-api.open-meteo.com over HTTPS. Typing alone sends nothing. Choosing a result saves your search and the selected city's identifier on this device and enables automatic refresh while Luma is in use. Cancel leaves your previous choice unchanged.
+
+Luma looks up the saved city again after restarting. It keeps the matched coordinates in memory and sends them to api.open-meteo.com for the forecast. Existing users can use Find city to select a more specific match. Use a city or region name only. Luma does not request your GPS location.
 
 Open-Meteo sees your IP address and may retain troubleshooting logs containing coordinates for up to 90 days. Its terms are at https://open-meteo.com/en/terms.
 
@@ -22,7 +24,7 @@ Weather data comes from https://open-meteo.com/ and place names from https://www
 
 Luma keeps forecasts in memory. A reading expires after two hours or at midnight in the selected city, whichever comes first. While visible, Luma may refresh hourly and retry failed requests.
 
-Choose Turn off weather to erase the saved city, clear the forecast and stop further requests. If an older saved city is shown while weather is off, choose Forget saved city. Turning weather off cannot recall a request already sent.
+Choose Turn off weather to erase the saved city and identifier, clear the forecast and stop further requests. If an older saved city is shown while weather is off, choose Forget saved city. Turning weather off cannot recall a request already sent.
 
 ## Clock and calendar
 

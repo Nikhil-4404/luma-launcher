@@ -26,4 +26,4 @@ Luma is a personal launcher for someone who wants their wallpaper and clock in v
 
 Success means finding and launching an installed app, returning to an uncluttered Home, and retaining the selected clock, background and favorites after a restart. See [requirements](requirements.md) and [test results](README.md#verification).
 
-Third-party widget hosting, managed profiles, notification replies and publication are outside this personal build.
+Third-party widget hosting, managed profiles and notification replies remain outside this build. GitHub Releases distributes approved APKs separately from local test builds.

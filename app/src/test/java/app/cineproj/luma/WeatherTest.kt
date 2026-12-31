@@ -14,6 +14,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WeatherTest {
+    @Test fun sameNameCitiesStayDistinctAfterSearchOrderChanges(){
+        val uk=WeatherPlace(1,"London","England, United Kingdom",51.5,-0.12)
+        val ca=WeatherPlace(2,"London","Ontario, Canada",42.98,-81.25)
+        assertNotEquals(uk.label,ca.label)
+        assertEquals(ca,resolvePlace(listOf(uk,ca),2))
+        assertEquals(ca,resolvePlace(listOf(ca,uk),2))
+        assertNull(resolvePlace(listOf(uk),2))
+        assertEquals(uk,resolvePlace(listOf(uk,ca),0))
+        assertNull(resolvePlace(emptyList(),0))
+        assertTrue(uk.valid())
+        assertFalse(ca.copy(id=0).valid())
+        assertFalse(uk.copy(latitude=Double.NaN).valid())
+        assertFalse(uk.copy(longitude=181.0).valid())
+    }
+
     @Test fun creditsUseOnlyFixedPublicLinks(){
         assertEquals(listOf("https://open-meteo.com/","https://www.geonames.org/",
             "https://creativecommons.org/licenses/by/4.0/"),WeatherCredit.entries.map{it.url})

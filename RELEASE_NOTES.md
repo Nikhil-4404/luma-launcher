@@ -1,28 +1,25 @@
-# Luma 1.0.0
+# Luma 1.0.1
 
-Android 10 and newer · Version code 25 · 54 MB
+Android 10 and newer · Version code 26 · 54 MB
 
-Luma puts your wallpaper, clock and favorite apps on Home. Choose from six layouts, 60 bundled wallpapers and 27 font files. Search and customization work offline. Weather is optional.
+[Download the signed APK](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.1/Luma-1.0.1.apk) · [SHA-256](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.1/Luma-1.0.1.apk.sha256) · [Verification record](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.1/Luma-1.0.1-verification.json)
 
-## Install or update
+Open **Luma-1.0.1.apk** on your phone with Play Protect enabled. Choose **Update** over the official 1.0.0 installation to retain your settings. If Android rejects the update, keep the installed app and [verify the signature](SECURITY.md).
 
-1. Download [Luma-1.0.0.apk](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.0/Luma-1.0.0.apk) on your phone. Keep Play Protect enabled. The APK is the only file you need to install.
-2. For a first install, open the APK, choose **Install**, open Luma and tap **Set as default Home**. You can switch back in Android's default app settings.
-3. If you already have an official Luma build, choose **Update** to keep your layout and favorites. If Android rejects the update, keep the existing installation and [check the signing certificate](SECURITY.md).
+## Changes since 1.0.0
 
-## Changes since 0.9.8
-
-- Current and saved weather readings on Home now credit Open-Meteo. Tap the temperature for the forecast or the source name to open the provider in your browser.
-- The forecast identifies [Open-Meteo](https://open-meteo.com/) and [GeoNames](https://www.geonames.org/), links to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and explains rounding, icons and local times. Source links omit your city and coordinates. The [offline privacy policy](PRIVACY.md) covers these links.
-- Android permissions, package name and signing certificate are unchanged. Weather stays off until you enable it. Turning it off removes the saved city and reading.
-
-## Before you switch
-
-- Android controls Recents and its transitions. Choose **Luma only** to keep new wallpaper inside the launcher. Applying to Home, Lock or both changes Android's wallpaper and can remain visible after switching launchers.
-- Disable weather in **Customize → Clock → Details → Weather & calendar → Turn off weather**. Enabling it again requires entering your city.
+- Pressing Search with an empty query keeps the drawer open. Exact names and renamed apps take priority over partial matches.
+- Choose **Customize → Layout → Drawer & alphabet → Apps → Grid** to preview three to six columns. The choice also applies to Search.
+- **Restore appearance** shows a preview and lists the parts of your setup that will change. Keep your current gestures or wallpaper, then choose **Apply** or **Cancel**.
+- Named Home looks keep current favorite apps, folders, order and gestures by default. Turn off either switch to restore those choices from the saved look.
+- In **At a glance**, tap **Find city** and select a match by region. Typing alone sends nothing. Luma uses your saved choice for later forecasts, including after a restart. See the [privacy policy](PRIVACY.md).
 
 ## Verification
 
-All 92 JVM tests passed. Android 10 and 16 emulators accepted fresh installs and updates from 0.9.8 and rejected a test update with a different signer. Physical-device behavior can vary, particularly Home gestures and wallpaper transitions.
+All 98 JVM tests passed. Android 10 and 16 emulators upgraded from 1.0.0, retained Luma as Home and preserved all compared settings. Testing on a physical OPPO remains open.
 
-The release includes the SHA-256 checksum and a verification record with the source commit and signing certificate fingerprint. See [how to verify the APK](SECURITY.md).
+APK SHA-256 `dba559e45012baa337af726f6399285be70b4e6641a315b08e275a8ef8a46e14`
+
+## Previous release
+
+[Luma 1.0.0 on GitHub](https://github.com/Nikhil-4404/luma-launcher/releases/tag/v1.0.0)
