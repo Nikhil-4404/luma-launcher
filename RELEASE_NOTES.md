@@ -1,6 +1,10 @@
-# Luma 1.0.2
+# Luma v1.0.2 · Final Stable Release
 
 Android 10 and newer · Version code 27 · 54.1 MB
+
+If you already have v1.0.2 installed, you’re running the final stable release. No reinstall is needed.
+
+Luma is now in maintenance mode. Any future updates will focus on critical bugs, security fixes, and Android compatibility.
 
 [Download the signed APK](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.2/Luma-1.0.2.apk) · [SHA-256](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.2/Luma-1.0.2.apk.sha256) · [Verification record](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.2/Luma-1.0.2-verification.json)
 

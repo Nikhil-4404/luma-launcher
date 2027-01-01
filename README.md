@@ -1,8 +1,10 @@
-# Luma 1.0.2 for Android
+# Luma v1.0.2 for Android · Final Stable Release
 
 Luma is a personal launcher for Android 10 and later, built with Kotlin and Jetpack Compose. Choose one of six Home styles, move the clock and favorites, and browse apps with a sliding alphabet. The app bundles 60 wallpapers and 27 font files for offline use.
 
 [**Download Luma 1.0.2 · 54.1 MB**](https://github.com/Nikhil-4404/luma-launcher/releases/download/v1.0.2/Luma-1.0.2.apk) · [Release notes and checksums](https://github.com/Nikhil-4404/luma-launcher/releases/tag/v1.0.2)
+
+Luma is now in maintenance mode. Any future updates will focus on critical bugs, security fixes, and Android compatibility.
 
 [Privacy policy](PRIVACY.md) · [Install](#update-or-install) · [Verify the APK](SECURITY.md) · [Build from source](#build-from-source) · [Home screen gallery](Screenshots/v080)
 
